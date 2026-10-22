@@ -1,0 +1,17 @@
+{
+  "name": "preflop-range-trainer",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Treinador de ranges de poker pre-flop (RFI, vs RFI, 3-bet, 4-bet, limp e squeeze).",
+  "scripts": {
+    "dev": "python3 -m http.server 5173",
+    "serve": "python3 -m http.server 5173",
+    "test": "node tests/regression.test.js"
+  },
+  "devDependencies": {
+    "jsdom": "^26.0.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

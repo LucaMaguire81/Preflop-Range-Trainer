@@ -1,0 +1,551 @@
+'use strict';
+
+// Regression tests for the Preflop Range Trainer UI.
+// Run with: NODE_PATH=/path/to/node_modules node tests/regression.test.js
+// Requires jsdom (test-only; the app itself has no dependencies).
+
+const fs = require('fs');
+const path = require('path');
+const assert = require('assert');
+const { JSDOM } = require('jsdom');
+
+const htmlPath = path.join(__dirname, '..', 'index.html');
+let html = fs.readFileSync(htmlPath, 'utf8');
+// Drop the localhost auto-reload script so it does not keep timers alive.
+html = html.replace(/<script>\s*\(function \(\) \{[\s\S]*?<\/script>/, '');
+
+const dom = new JSDOM(html, {
+  url: 'http://localhost/',
+  runScripts: 'dangerously',
+  pretendToBeVisual: true,
+  beforeParse(window) {
+    window.confirm = () => true;
+    window.fetch = () => new Promise(() => {});
+  },
+});
+const { window } = dom;
+
+function page(code) {
+  return JSON.parse(JSON.stringify(window.eval(code)));
+}
+
+function resetApp() {
+  window.eval(`
+    state = defaultState();
+    state.scenarios = parseInput(SAMPLE_TEXT).scenarios;
+    state.initialized = true;
+    refreshAll();
+    newSession();
+  `);
+  const startBtn = window.document.getElementById('startDrillBtn');
+  if (startBtn && window.document.getElementById('question').style.display === 'none') startBtn.click();
+}
+
+function tableFor(text, name) {
+  return page(`(() => {
+    const parsed = parseInput(${JSON.stringify(text)});
+    const sc = parsed.scenarios[${JSON.stringify(name)}];
+    const ts = buildTableState(sc);
+    return {
+      warnings: ts.warnings,
+      seats: Object.fromEntries(ts.seats.map(seat => [seat.pos, seat.badge])),
+      heroToAct: ts.seats.find(seat => seat.hero).toAct,
+      hero: ts.meta.hero,
+      spot: ts.meta.spot,
+    };
+  })()`);
+}
+
+const tests = [];
+function test(name, fn) {
+  tests.push({ name, fn });
+}
+
+test('start screen appears before the first drill question', () => {
+  window.eval('newSession();');
+  assert.notStrictEqual(window.document.getElementById('drillStart').style.display, 'none');
+  assert.strictEqual(window.document.getElementById('question').style.display, 'none');
+  window.document.getElementById('startDrillBtn').click();
+  assert.strictEqual(window.document.getElementById('drillStart').style.display, 'none');
+  assert.strictEqual(window.document.getElementById('question').style.display, 'block');
+  assert.strictEqual(window.document.getElementById('nextBtn').disabled, true);
+});
+
+test('initial question renders and Next starts disabled', () => {
+  resetApp();
+  assert.notStrictEqual(window.document.getElementById('question').style.display, 'none');
+  assert.ok(window.document.getElementById('qScenario').textContent.length > 0);
+  assert.ok(window.document.querySelectorAll('#qActions .action-btn').length > 0);
+  assert.strictEqual(window.document.getElementById('nextBtn').disabled, true);
+});
+
+test('answering enables Next and Next starts a new question', () => {
+  resetApp();
+  window.document.querySelector('#qActions .action-btn').click();
+  assert.strictEqual(window.document.getElementById('nextBtn').disabled, false);
+  assert.ok(window.document.getElementById('qFeedback').textContent.length > 0);
+  window.document.getElementById('nextBtn').click();
+  assert.strictEqual(window.document.getElementById('nextBtn').disabled, true);
+});
+
+test('keyboard 1 answers and Enter advances without double-firing', () => {
+  resetApp();
+  const body = window.document.body;
+  body.dispatchEvent(new window.KeyboardEvent('keydown', { key: '1', bubbles: true }));
+  assert.strictEqual(window.document.getElementById('nextBtn').disabled, false);
+  const feedback = window.document.getElementById('qFeedback').textContent;
+  assert.ok(feedback.length > 0);
+  body.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  assert.strictEqual(window.document.getElementById('nextBtn').disabled, true);
+  assert.notStrictEqual(window.document.getElementById('qFeedback').textContent, feedback);
+});
+
+test('tabs switch and range grid renders 169 cells', () => {
+  resetApp();
+  window.document.querySelector('.tabs button[data-tab="ranges"]').click();
+  assert.ok(window.document.getElementById('tab-ranges').classList.contains('active'));
+  assert.ok(!window.document.getElementById('tab-drill').classList.contains('active'));
+  assert.strictEqual(window.document.querySelectorAll('#rangeGrid .cell').length, 169);
+  assert.ok(window.document.querySelectorAll('#rangeLegend .legend-item').length > 0);
+  window.document.querySelector('.tabs button[data-tab="stats"]').click();
+  assert.ok(window.document.getElementById('tab-stats').classList.contains('active'));
+  window.document.querySelector('.tabs button[data-tab="drill"]').click();
+  assert.ok(window.document.getElementById('tab-drill').classList.contains('active'));
+});
+
+test('parser accepts valid range text and rejects invalid text', () => {
+  const result = page(`(() => {
+    const parsed = parseInput('### Test RFI\\nHero: UTG\\nSpot: rfi\\nOpener: UTG\\nAggressor: UTG\\nRaise: AA');
+    let error = '';
+    try { parseInput('not a valid range'); } catch (e) { error = e.message; }
+    return { names: Object.keys(parsed.scenarios), error };
+  })()`);
+  assert.deepStrictEqual(result.names, ['Test RFI']);
+  assert.ok(result.error.length > 0);
+});
+
+test('BUG 2: vs_squeeze wrapped action order has no warning', () => {
+  const text = `### SB vs BTN Squeeze
+Hero: SB
+Spot: vs_squeeze
+Opener: SB
+Aggressor: BTN
+Caller: CO
+Squeeze: AA
+Call: KK`;
+  const result = tableFor(text, 'SB vs BTN Squeeze');
+  assert.deepStrictEqual(result.warnings, []);
+  assert.strictEqual(result.hero, 'SB');
+  assert.strictEqual(result.spot, 'vs_squeeze');
+  assert.strictEqual(result.heroToAct, true);
+  assert.deepStrictEqual(result.seats, {
+    UTG: 'Fold',
+    MP: 'Fold',
+    CO: 'Call',
+    BTN: 'Squeeze',
+    SB: 'Open',
+    BB: 'Fold',
+  });
+});
+
+test('BUG 2: vs_4bet allows opener === aggressor and wraps to hero', () => {
+  const text = `### BB vs UTG 4-Bet
+Hero: BB
+Spot: vs_4bet
+Opener: UTG
+Aggressor: UTG
+Raise: AA
+Call: KK
+All-in: JJ`;
+  const result = tableFor(text, 'BB vs UTG 4-Bet');
+  assert.deepStrictEqual(result.warnings, []);
+  assert.strictEqual(result.hero, 'BB');
+  assert.strictEqual(result.spot, 'vs_4bet');
+  assert.strictEqual(result.heroToAct, true);
+  assert.deepStrictEqual(result.seats, {
+    UTG: '4-Bet',
+    MP: 'Fold',
+    CO: 'Fold',
+    BTN: 'Fold',
+    SB: 'Fold',
+    BB: '3-Bet',
+  });
+});
+
+test('BUG 2: vs_3bet wrapped action order has no warning', () => {
+  const text = `### BB vs UTG 3-Bet
+Hero: BB
+Spot: vs_3bet
+Opener: BB
+Aggressor: UTG
+4-Bet: AA
+Call: KK`;
+  const result = tableFor(text, 'BB vs UTG 3-Bet');
+  assert.deepStrictEqual(result.warnings, []);
+  assert.strictEqual(result.heroToAct, true);
+  assert.deepStrictEqual(result.seats, {
+    UTG: '3-Bet',
+    MP: 'Fold',
+    CO: 'Fold',
+    BTN: 'Fold',
+    SB: 'Fold',
+    BB: 'Open',
+  });
+});
+
+test('BUG 2: vs_squeeze wrapped caller and waiting seats are correct', () => {
+  const text = `### CO vs SB Squeeze
+Hero: CO
+Spot: vs_squeeze
+Opener: CO
+Aggressor: SB
+Caller: BTN
+Squeeze: AA
+Call: KK`;
+  const result = tableFor(text, 'CO vs SB Squeeze');
+  assert.deepStrictEqual(result.warnings, []);
+  assert.strictEqual(result.heroToAct, true);
+  assert.deepStrictEqual(result.seats, {
+    UTG: 'Fold',
+    MP: 'Fold',
+    CO: 'Open',
+    BTN: 'Call',
+    SB: 'Squeeze',
+    BB: 'Waiting',
+  });
+});
+
+test('BUG 2: vs_4bet with villain after hero has no warning', () => {
+  const text = `### CO vs UTG 4-Bet
+Hero: CO
+Spot: vs_4bet
+Opener: UTG
+Aggressor: BTN
+Raise: AA
+Call: KK`;
+  const result = tableFor(text, 'CO vs UTG 4-Bet');
+  assert.deepStrictEqual(result.warnings, []);
+  assert.strictEqual(result.heroToAct, true);
+  assert.deepStrictEqual(result.seats, {
+    UTG: 'Open',
+    MP: 'Fold',
+    CO: '3-Bet',
+    BTN: '4-Bet',
+    SB: 'Waiting',
+    BB: 'Waiting',
+  });
+});
+
+test('all 6 hero-bottom rotations render hero at slot 0 without warnings', () => {
+  const results = page(`(() => {
+    const out = [];
+    for (const hero of ['UTG', 'MP', 'CO', 'BTN', 'SB', 'BB']) {
+      const text = '### ' + hero + ' RFI\\nHero: ' + hero + '\\nSpot: rfi\\nOpener: ' + hero + '\\nAggressor: ' + hero + '\\nRaise: AA';
+      const parsed = parseInput(text);
+      const sc = parsed.scenarios[hero + ' RFI'];
+      const ts = buildTableState(sc);
+      renderTable(sc);
+      const heroSeat = document.querySelector('#tableSeats .seat.hero');
+      out.push({
+        hero,
+        warnings: ts.warnings,
+        toAct: ts.seats.find(seat => seat.hero).toAct,
+        slot: heroSeat && heroSeat.dataset.slot,
+        seatCount: document.querySelectorAll('#tableSeats .seat').length,
+      });
+    }
+    return out;
+  })()`);
+  assert.strictEqual(results.length, 6);
+  for (const result of results) {
+    assert.deepStrictEqual(result.warnings, [], result.hero + ' warnings');
+    assert.strictEqual(result.toAct, true, result.hero + ' toAct');
+    assert.strictEqual(result.slot, '0', result.hero + ' slot');
+    assert.strictEqual(result.seatCount, 6, result.hero + ' seat count');
+  }
+});
+
+test('action button labels match feedback labels for every spot', () => {
+  const cases = [
+    {
+      name: 'UTG RFI',
+      text: '### UTG RFI\nHero: UTG\nSpot: rfi\nOpener: UTG\nAggressor: UTG\nRaise: AA',
+      category: 'Raise',
+      hand: 'AA',
+      expected: 'Open 2.5bb',
+    },
+    {
+      name: 'SB RFI',
+      text: '### SB RFI\nHero: SB\nSpot: rfi\nOpener: SB\nAggressor: SB\nRaise: AA',
+      category: 'Raise',
+      hand: 'AA',
+      expected: 'Open 3bb',
+    },
+    {
+      name: 'BB vs BTN RFI',
+      text: '### BB vs BTN RFI\nHero: BB\nSpot: vs_rfi\nOpener: BTN\nAggressor: BTN\n3-Bet: AA',
+      category: 'Raise',
+      hand: 'AA',
+      expected: '3-Bet 10bb',
+    },
+    {
+      name: 'CO vs BTN 3-Bet',
+      text: '### CO vs BTN 3-Bet\nHero: CO\nSpot: vs_3bet\nOpener: CO\nAggressor: BTN\n4-Bet: AA',
+      category: 'Raise',
+      hand: 'AA',
+      expected: '4-Bet 20bb',
+    },
+    {
+      name: 'BB vs UTG 4-Bet',
+      text: '### BB vs UTG 4-Bet\nHero: BB\nSpot: vs_4bet\nOpener: UTG\nAggressor: UTG\nRaise: AA\nAll-in: JJ',
+      category: 'Raise',
+      hand: 'AA',
+      expected: '5-Bet All-in 100bb',
+    },
+    {
+      name: 'BB vs UTG 4-Bet',
+      text: '### BB vs UTG 4-Bet\nHero: BB\nSpot: vs_4bet\nOpener: UTG\nAggressor: UTG\nRaise: AA\nAll-in: JJ',
+      category: 'All-in',
+      hand: 'JJ',
+      expected: 'All-in 100bb',
+    },
+    {
+      name: 'BTN Squeeze',
+      text: '### BTN Squeeze\nHero: BTN\nSpot: squeeze\nOpener: UTG\nAggressor: BTN\nCaller: MP\nSqueeze: AA',
+      category: 'Raise',
+      hand: 'AA',
+      expected: 'Squeeze 11bb',
+    },
+    {
+      name: 'SB vs BTN Squeeze',
+      text: '### SB vs BTN Squeeze\nHero: SB\nSpot: vs_squeeze\nOpener: SB\nAggressor: BTN\nCaller: CO\n4-Bet: AA',
+      category: 'Raise',
+      hand: 'AA',
+      expected: '4-Bet 24bb',
+    },
+  ];
+  for (const item of cases) {
+    const result = page(`(() => {
+      const parsed = parseInput(${JSON.stringify(item.text)});
+      const sc = parsed.scenarios[${JSON.stringify(item.name)}];
+      return {
+        button: actionButtonLabel(${JSON.stringify(item.category)}, sc),
+        feedback: correctActionLabel(sc, ${JSON.stringify(item.hand)}),
+      };
+    })()`);
+    assert.strictEqual(result.button, item.expected, item.name + ' button');
+    assert.strictEqual(result.feedback, item.expected, item.name + ' feedback');
+  }
+});
+
+test('a session includes every eligible hand once', () => {
+  const result = page(`(() => {
+    state.scenarios = parseInput(EXACT_RANGES_TEXT).scenarios;
+    state.initialized = true;
+    state.settings.includeFold = false;
+    state.settings.positionFilter = 'BTN';
+    newSession();
+    const pool = getPool();
+    const questions = sessionQueue.map(item => ({ name: item.sc.name, hand: item.hand, key: item.key }));
+    const poolKeys = new Set(pool.map(item => item.key));
+    const queueKeys = new Set(questions.map(item => item.key));
+    return {
+      poolLength: pool.length,
+      queueLength: questions.length,
+      uniqueKeys: queueKeys.size,
+      missing: [...poolKeys].filter(key => !queueKeys.has(key)).length,
+      scenarios: new Set(questions.map(item => item.name)).size,
+    };
+  })()`);
+  assert.strictEqual(result.queueLength, result.poolLength);
+  assert.strictEqual(result.uniqueKeys, result.queueLength);
+  assert.strictEqual(result.missing, 0);
+  assert.ok(result.scenarios > 1);
+});
+
+test('drill only asks hands consistent with the previous action', () => {
+  const result = page(`(() => {
+    state.scenarios = parseInput(EXACT_RANGES_TEXT).scenarios;
+    state.initialized = true;
+    state.settings.includeFold = true;
+    state.settings.positionFilter = 'all';
+
+    const vs3 = state.scenarios['UTG vs MP 3-Bet'];
+    const rfi = new Set(state.scenarios['UTG RFI'].inRange);
+    const pool3 = getPool().filter(item => item.sc.name === vs3.name);
+    const bad3 = pool3.filter(item => !rfi.has(item.hand)).map(item => item.hand);
+
+    const vs4 = state.scenarios['MP vs UTG 4-Bet'];
+    const threeBet = actionHandsInScenario(state.scenarios['MP vs UTG RFI'], '3bet');
+    const pool4 = getPool().filter(item => item.sc.name === vs4.name);
+    const bad4 = pool4.filter(item => !threeBet.has(item.hand)).map(item => item.hand);
+
+    return {
+      bad3,
+      bad4,
+      count3: pool3.length,
+      count4: pool4.length,
+      trashIn3: pool3.some(item => item.hand === '72o'),
+    };
+  })()`);
+  assert.deepStrictEqual(result.bad3, []);
+  assert.deepStrictEqual(result.bad4, []);
+  assert.ok(result.count3 > 0);
+  assert.ok(result.count4 > 0);
+  assert.strictEqual(result.trashIn3, false);
+});
+
+test('position-only filter restricts drill scenarios and pool to that hero', () => {
+  const result = page(`(() => {
+    state.scenarios = parseInput(SAMPLE_TEXT).scenarios;
+    state.settings.positionFilter = 'BTN';
+    const btnScenarios = getDrillScenarios().map(sc => ({ name: sc.name, hero: scenarioHero(sc) }));
+    const poolHeroes = [...new Set(getPool().map(item => scenarioHero(item.sc)))];
+    state.settings.positionFilter = 'all';
+    const allCount = getDrillScenarios().length;
+    return { btnScenarios, poolHeroes, allCount };
+  })()`);
+  assert.ok(result.btnScenarios.length > 0);
+  for (const sc of result.btnScenarios) assert.strictEqual(sc.hero, 'BTN', sc.name);
+  assert.deepStrictEqual(result.poolHeroes, ['BTN']);
+  assert.ok(result.allCount > result.btnScenarios.length);
+});
+
+test('Weakness Hunter requires enough sample before naming a weakness', () => {
+  const result = page(`(() => {
+    state.scenarios = parseInput(EXACT_RANGES_TEXT).scenarios;
+    state.initialized = true;
+    state.settings.includeFold = true;
+    state.settings.positionFilter = 'all';
+    state.progress = {};
+    const seed = (scenario, hand, correct, wrong) => {
+      state.progress[scenario + '::' + hand] = {
+        box: 0, seen: correct + wrong, correct, wrong, last: Date.now(), due: 0,
+      };
+    };
+    for (const hand of ['AA', 'KK', 'QQ', 'JJ', 'TT']) seed('UTG RFI', hand, 2, 2);
+    for (const hand of ['AA', 'KK', 'QQ', 'JJ', 'TT']) seed('MP RFI', hand, 4, 0);
+    for (const hand of ['AA', 'KK', 'QQ', 'JJ', 'TT']) seed('CO RFI', hand, 0, 1);
+    const stats = collectWeaknessStats();
+    renderWeaknessHunter();
+    return {
+      analyzed: stats.groups.length,
+      attempts: stats.totals.attempts,
+      accuracy: stats.totals.accuracy,
+      needs: stats.weaknesses.map(group => group.name),
+      principal: document.getElementById('weaknessMain').textContent,
+      summaryAnalyzed: document.getElementById('weaknessAnalyzed').textContent,
+      summaryNeeds: document.getElementById('weaknessNeeds').textContent,
+      summaryAccuracy: document.getElementById('weaknessAccuracy').textContent,
+      summaryAttempts: document.getElementById('weaknessAttempts').textContent,
+      stateVisible: document.getElementById('weaknessState').style.display,
+    };
+  })()`);
+  assert.strictEqual(result.analyzed, 3);
+  assert.strictEqual(result.attempts, 45);
+  assert.ok(Math.abs(result.accuracy - (30 / 45)) < 0.0001);
+  assert.deepStrictEqual(result.needs, ['UTG RFI']);
+  assert.ok(result.principal.includes('UTG RFI'));
+  assert.strictEqual(result.summaryAnalyzed, '3');
+  assert.strictEqual(result.summaryNeeds, '1');
+  assert.strictEqual(result.summaryAccuracy, '67%');
+  assert.strictEqual(result.summaryAttempts, '45');
+  assert.strictEqual(result.stateVisible, 'none');
+});
+
+test('Weakness Hunter handles no history and insufficient data', () => {
+  const result = page(`(() => {
+    state.scenarios = parseInput(EXACT_RANGES_TEXT).scenarios;
+    state.initialized = true;
+    state.progress = {};
+    renderWeaknessHunter();
+    const emptyText = document.getElementById('weaknessState').textContent;
+    const emptyVisible = document.getElementById('weaknessState').style.display;
+    const mainHidden = document.getElementById('weaknessMain').hidden;
+
+    state.progress['CO RFI::AA'] = { box: 0, seen: 1, correct: 0, wrong: 1, last: Date.now(), due: 0 };
+    renderWeaknessHunter();
+    const insufficientText = document.getElementById('weaknessState').textContent;
+    const insufficientVisible = document.getElementById('weaknessState').style.display;
+    const insufficientMainHidden = document.getElementById('weaknessMain').hidden;
+
+    return { emptyText, emptyVisible, mainHidden, insufficientText, insufficientVisible, insufficientMainHidden };
+  })()`);
+  assert.ok(result.emptyText.includes('No answers saved yet'));
+  assert.strictEqual(result.emptyVisible, 'block');
+  assert.strictEqual(result.mainHidden, true);
+  assert.ok(result.insufficientText.includes('not enough data'));
+  assert.strictEqual(result.insufficientVisible, 'block');
+  assert.strictEqual(result.insufficientMainHidden, true);
+});
+
+test('Train this weakness focuses the existing drill on that scenario', () => {
+  const result = page(`(() => {
+    state.scenarios = parseInput(EXACT_RANGES_TEXT).scenarios;
+    state.initialized = true;
+    state.settings.includeFold = true;
+    state.settings.positionFilter = 'BTN';
+    startFocusedDrill('UTG RFI');
+    const focused = {
+      name: drillFocus && drillFocus.scenarioName,
+      queueLength: sessionQueue.length,
+      allFocused: sessionQueue.every(item => item.sc.name === 'UTG RFI'),
+      questionVisible: document.getElementById('question').style.display,
+      focusBarHidden: document.getElementById('drillFocusBar').hidden,
+      positionDisabled: document.getElementById('positionFilter').disabled,
+    };
+    newSession();
+    return { ...focused, cleared: drillFocus === null, positionEnabled: !document.getElementById('positionFilter').disabled };
+  })()`);
+  assert.strictEqual(result.name, 'UTG RFI');
+  assert.ok(result.queueLength > 0);
+  assert.strictEqual(result.allFocused, true);
+  assert.strictEqual(result.questionVisible, 'block');
+  assert.strictEqual(result.focusBarHidden, false);
+  assert.strictEqual(result.positionDisabled, true);
+  assert.strictEqual(result.cleared, true);
+  assert.strictEqual(result.positionEnabled, true);
+});
+
+test('TXT export omits inferred Villain but keeps explicit Villain', () => {
+  const result = page(`(() => {
+    const scenarios = [
+      ['CO vs BTN 3-Bet', '### CO vs BTN 3-Bet\\nHero: CO\\nSpot: vs_3bet\\nOpener: CO\\nAggressor: BTN\\n4-Bet: AA'],
+      ['BTN Squeeze', '### BTN Squeeze\\nHero: BTN\\nSpot: squeeze\\nOpener: UTG\\nAggressor: BTN\\nCaller: MP\\nSqueeze: AA'],
+      ['BB vs UTG 4-Bet', '### BB vs UTG 4-Bet\\nHero: BB\\nSpot: vs_4bet\\nOpener: UTG\\nAggressor: UTG\\nRaise: AA'],
+      ['SB vs BTN Squeeze', '### SB vs BTN Squeeze\\nHero: SB\\nSpot: vs_squeeze\\nOpener: SB\\nAggressor: BTN\\nCaller: CO\\nSqueeze: AA'],
+    ];
+    const inferred = [];
+    for (const [name, text] of scenarios) {
+      state.scenarios = parseInput(text).scenarios;
+      inferred.push({ name, hasVillain: /Villain:/.test(rangesToText()) });
+    }
+    const explicitText = '### CO vs BTN 3-Bet\\nHero: CO\\nSpot: vs_3bet\\nOpener: CO\\nAggressor: BTN\\nVillain: BTN\\n4-Bet: AA';
+    state.scenarios = parseInput(explicitText).scenarios;
+    const explicitTxt = rangesToText();
+    return { inferred, explicitHasVillain: /Villain: BTN/.test(explicitTxt) };
+  })()`);
+  for (const item of result.inferred) {
+    assert.strictEqual(item.hasVillain, false, item.name + ' should not export inferred Villain');
+  }
+  assert.strictEqual(result.explicitHasVillain, true);
+});
+
+let failed = 0;
+for (const { name, fn } of tests) {
+  try {
+    fn();
+    console.log('ok - ' + name);
+  } catch (error) {
+    failed++;
+    console.error('not ok - ' + name);
+    console.error(error && error.stack ? error.stack : error);
+  }
+}
+
+window.close();
+if (failed) {
+  console.error('\n' + failed + ' test(s) failed.');
+  process.exit(1);
+}
+console.log('\nAll ' + tests.length + ' tests passed.');

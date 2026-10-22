@@ -1,0 +1,18 @@
+# Dependencies
+node_modules/
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.history/
+*.swp
+*.swo
+
+# Test artefacts
+coverage/
+.tmp/
