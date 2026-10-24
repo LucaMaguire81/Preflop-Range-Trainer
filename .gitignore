@@ -16,3 +16,9 @@ Thumbs.db
 # Test artefacts
 coverage/
 .tmp/
+
+# Local environment
+.env
+.env.*
+!.env.example
+*.local
