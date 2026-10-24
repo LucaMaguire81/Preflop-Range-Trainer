@@ -15,9 +15,9 @@ let positionFilterSelect;
 let includeFoldCheckbox;
 let importText;
 let importStatus;
-let imageActionSelect;
-let imageGrid = {};
-let imageColors = {};
+let builderActionSelect;
+let builderGrid = {};
+let lastBuiltScenarioName = null;
 
 function getPositionFilter() {
   const value = state && state.settings ? state.settings.positionFilter : 'all';

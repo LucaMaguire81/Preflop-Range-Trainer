@@ -18,6 +18,7 @@
     <button data-tab="stats" role="tab" aria-selected="false">Stats</button>
     <button data-tab="weakness" role="tab" aria-selected="false">Weakness Hunter</button>
     <button data-tab="ranges" role="tab" aria-selected="false">Ranges</button>
+    <button data-tab="import" role="tab" aria-selected="false">Import</button>
   </nav>
 </header>
 
@@ -175,6 +176,82 @@
     </div>
   </section>
 
+  <section id="tab-import" class="tab" role="tabpanel">
+    <div class="panel">
+      <h2>Import ranges</h2>
+      <p class="hint">Paste block or CSV ranges. Add to existing or replace everything.</p>
+      <label class="sr-only" for="importText">Range text</label>
+      <textarea id="importText" spellcheck="false" placeholder="### BTN RFI | Example&#10;Hero: BTN&#10;Spot: rfi&#10;Raise: AA, KK, AKs"></textarea>
+      <div class="row wrap">
+        <button id="importAddBtn" class="btn primary" type="button">Add to existing</button>
+        <button id="importReplaceBtn" class="btn" type="button">Replace all</button>
+      </div>
+      <div id="importStatus" class="status" role="status" aria-live="polite"></div>
+    </div>
+
+    <div class="panel">
+      <h2>Create or edit by grid</h2>
+      <div class="range-builder-layout">
+        <div class="range-builder-editor">
+          <label for="builderScenarioName">Scenario name</label>
+          <input id="builderScenarioName" type="text" autocomplete="off">
+          <div class="row wrap builder-fields">
+            <label for="builderHero">Hero</label>
+            <select id="builderHero">
+              <option value="">Auto</option>
+              <option value="UTG">UTG</option>
+              <option value="MP">MP</option>
+              <option value="CO">CO</option>
+              <option value="BTN">BTN</option>
+              <option value="SB">SB</option>
+              <option value="BB">BB</option>
+            </select>
+            <label for="builderSpot">Spot</label>
+            <select id="builderSpot">
+              <option value="">Auto</option>
+              <option value="rfi">RFI</option>
+              <option value="vs_rfi">vs RFI</option>
+              <option value="vs_3bet">vs 3-Bet</option>
+              <option value="vs_4bet">vs 4-Bet</option>
+              <option value="vs_limp">vs Limp</option>
+              <option value="squeeze">Squeeze</option>
+              <option value="vs_squeeze">vs Squeeze</option>
+            </select>
+            <label for="builderAction">Action</label>
+            <select id="builderAction">
+              <option value="Raise">Raise</option>
+              <option value="Call">Call</option>
+              <option value="3-Bet">3-Bet</option>
+              <option value="4-Bet">4-Bet</option>
+              <option value="All-in">All-in</option>
+              <option value="Squeeze">Squeeze</option>
+              <option value="Fold">Fold</option>
+            </select>
+          </div>
+          <div id="builderLegend" class="legend"></div>
+          <div class="row wrap builder-actions">
+            <button id="builderClearBtn" class="btn" type="button">Clear grid</button>
+            <button id="builderSaveBtn" class="btn primary" type="button">Save scenario</button>
+            <button id="builderTrainBtn" class="btn" type="button" disabled>Train now</button>
+          </div>
+        </div>
+        <div class="range-builder-grid-wrap">
+          <div id="builderGrid" class="grid range-builder-grid" role="grid" aria-label="Range builder grid"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Range sets and progress</h2>
+      <div class="row wrap">
+        <button id="loadExactBtn" class="btn" type="button">Load Divisão Cobre ranges</button>
+        <button id="resetProgressBtn" class="btn danger" type="button">Reset progress & stats</button>
+        <button id="clearAllBtn" class="btn danger" type="button">Clear all</button>
+      </div>
+      <div class="hint">Clear all removes ranges and progress. This cannot be undone.</div>
+    </div>
+  </section>
+
 </main>
 <footer class="site-footer">
   <a class="footer-instagram" href="https://www.instagram.com/lucas_tavares_81/" target="_blank" rel="noopener noreferrer">
@@ -211,7 +288,7 @@
 <script src="src/ui/weakness.js"></script>
 <script src="src/ui/ranges.js"></script>
 <script src="src/ui/drill.js"></script>
-<script src="src/ui/image-import.js"></script>
+<script src="src/ui/range-builder.js"></script>
 <script src="src/ui/io.js"></script>
 <script src="src/ui/app.js"></script>
 <script data-dev src="src/dev/autoreload.js"></script>

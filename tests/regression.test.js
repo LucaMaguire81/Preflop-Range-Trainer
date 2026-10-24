@@ -21,6 +21,20 @@ const dom = new JSDOM(html, {
 });
 const { window } = dom;
 
+function createApp(seed) {
+  const seeded = new JSDOM(html, {
+    url: 'http://localhost/',
+    runScripts: 'dangerously',
+    pretendToBeVisual: true,
+    beforeParse(window) {
+      window.confirm = () => true;
+      window.fetch = () => new Promise(() => {});
+      if (seed) window.localStorage.setItem('preflopRangeTrainer.v1', seed);
+    },
+  });
+  return { dom: seeded, window: seeded.window };
+}
+
 function page(code) {
   return JSON.parse(JSON.stringify(window.eval(code)));
 }
@@ -496,30 +510,6 @@ test('Train this weakness focuses the existing drill on that scenario', () => {
   assert.strictEqual(result.positionEnabled, true);
 });
 
-test('TXT export omits inferred Villain but keeps explicit Villain', () => {
-  const result = page(`(() => {
-    const scenarios = [
-      ['CO vs BTN 3-Bet', '### CO vs BTN 3-Bet\\nHero: CO\\nSpot: vs_3bet\\nOpener: CO\\nAggressor: BTN\\n4-Bet: AA'],
-      ['BTN Squeeze', '### BTN Squeeze\\nHero: BTN\\nSpot: squeeze\\nOpener: UTG\\nAggressor: BTN\\nCaller: MP\\nSqueeze: AA'],
-      ['BB vs UTG 4-Bet', '### BB vs UTG 4-Bet\\nHero: BB\\nSpot: vs_4bet\\nOpener: UTG\\nAggressor: UTG\\nRaise: AA'],
-      ['SB vs BTN Squeeze', '### SB vs BTN Squeeze\\nHero: SB\\nSpot: vs_squeeze\\nOpener: SB\\nAggressor: BTN\\nCaller: CO\\nSqueeze: AA'],
-    ];
-    const inferred = [];
-    for (const [name, text] of scenarios) {
-      state.scenarios = parseInput(text).scenarios;
-      inferred.push({ name, hasVillain: /Villain:/.test(rangesToText()) });
-    }
-    const explicitText = '### CO vs BTN 3-Bet\\nHero: CO\\nSpot: vs_3bet\\nOpener: CO\\nAggressor: BTN\\nVillain: BTN\\n4-Bet: AA';
-    state.scenarios = parseInput(explicitText).scenarios;
-    const explicitTxt = rangesToText();
-    return { inferred, explicitHasVillain: /Villain: BTN/.test(explicitTxt) };
-  })()`);
-  for (const item of result.inferred) {
-    assert.strictEqual(item.hasVillain, false, item.name + ' should not export inferred Villain');
-  }
-  assert.strictEqual(result.explicitHasVillain, true);
-});
-
 test('vs_4bet exposes a single all-in action and evaluates it as correct', () => {
   const result = page(`(() => {
     const parsed = parseInput('### BB vs BTN 4-Bet\\nHero: BB\\nSpot: vs_4bet\\nOpener: BTN\\nAggressor: BTN\\nAll-in: AA\\nCall: KK');
@@ -621,6 +611,200 @@ test('keyboard shortcut limit follows ACTION_ORDER length', () => {
     return { clicked };
   })()`);
   assert.strictEqual(result.clicked, true);
+});
+
+test('import text adds a scenario and it survives reload', () => {
+  resetApp();
+  const result = page(`(() => {
+    const before = Object.keys(state.scenarios).length;
+    document.getElementById('importText').value = '### Custom RFI\\nHero: UTG\\nSpot: rfi\\nRaise: AA';
+    document.getElementById('importAddBtn').click();
+    return {
+      before,
+      after: Object.keys(state.scenarios).length,
+      names: Object.keys(state.scenarios),
+      status: document.getElementById('importStatus').textContent,
+    };
+  })()`);
+  assert.strictEqual(result.after, result.before + 1);
+  assert.ok(result.names.includes('Custom RFI'));
+  assert.ok(result.status.includes('Imported'));
+  const raw = window.localStorage.getItem('preflopRangeTrainer.v1');
+  const reloaded = createApp(raw);
+  const names = reloaded.window.eval('Object.keys(state.scenarios)');
+  assert.ok(names.includes('Custom RFI'));
+  reloaded.dom.window.close();
+});
+
+test('invalid import text shows an error and leaves state unchanged', () => {
+  resetApp();
+  const result = page(`(() => {
+    const before = Object.keys(state.scenarios).sort();
+    document.getElementById('importText').value = 'not a valid range';
+    document.getElementById('importAddBtn').click();
+    return {
+      before,
+      after: Object.keys(state.scenarios).sort(),
+      status: document.getElementById('importStatus').textContent,
+      kind: document.getElementById('importStatus').className,
+    };
+  })()`);
+  assert.deepStrictEqual(result.after, result.before);
+  assert.ok(result.status.length > 0);
+  assert.ok(result.kind.includes('bad'));
+});
+
+test('replace all asks for confirmation and changes state only after confirming', () => {
+  resetApp();
+  const result = page(`(() => {
+    const before = Object.keys(state.scenarios).sort();
+    let calls = 0;
+    const original = window.confirm;
+    window.confirm = () => { calls++; return false; };
+    document.getElementById('importText').value = '### Only One\\nRaise: AA';
+    document.getElementById('importReplaceBtn').click();
+    const afterNo = Object.keys(state.scenarios).sort();
+    window.confirm = () => { calls++; return true; };
+    document.getElementById('importReplaceBtn').click();
+    const afterYes = Object.keys(state.scenarios).sort();
+    window.confirm = original;
+    return { before, afterNo, afterYes, calls };
+  })()`);
+  assert.deepStrictEqual(result.afterNo, result.before);
+  assert.deepStrictEqual(result.afterYes, ['Only One']);
+  assert.ok(result.calls >= 2);
+});
+
+test('grid builder saves a scenario that survives reload and enters the drill pool', () => {
+  resetApp();
+  const result = page(`(() => {
+    document.getElementById('builderScenarioName').value = 'Grid RFI';
+    document.getElementById('builderHero').value = 'UTG';
+    document.getElementById('builderSpot').value = 'rfi';
+    document.getElementById('builderAction').value = 'Raise';
+    renderBuilderGrid();
+    const cell = document.querySelector('#builderGrid [data-hand="AA"]');
+    const labelBefore = cell.getAttribute('aria-label');
+    cell.click();
+    const labelAfter = cell.getAttribute('aria-label');
+    document.getElementById('builderSaveBtn').click();
+    return {
+      exists: !!state.scenarios['Grid RFI'],
+      inPool: getPool().some(item => item.sc.name === 'Grid RFI' && item.hand === 'AA'),
+      labelBefore,
+      labelAfter,
+      status: document.getElementById('importStatus').textContent,
+    };
+  })()`);
+  assert.strictEqual(result.exists, true);
+  assert.strictEqual(result.inPool, true);
+  assert.ok(result.labelAfter.includes('AA') && result.labelAfter.includes('Raise'));
+  const raw = window.localStorage.getItem('preflopRangeTrainer.v1');
+  const reloaded = createApp(raw);
+  const names = reloaded.window.eval('Object.keys(state.scenarios)');
+  assert.ok(names.includes('Grid RFI'));
+  reloaded.dom.window.close();
+});
+
+test('clear all keeps the app empty after reload', () => {
+  resetApp();
+  const count = page(`(() => {
+    window.confirm = () => true;
+    document.getElementById('clearAllBtn').click();
+    return Object.keys(state.scenarios).length;
+  })()`);
+  assert.strictEqual(count, 0);
+  const raw = window.localStorage.getItem('preflopRangeTrainer.v1');
+  const reloaded = createApp(raw);
+  const reloadedCount = reloaded.window.eval('Object.keys(state.scenarios).length');
+  assert.strictEqual(reloadedCount, 0);
+  reloaded.dom.window.close();
+});
+
+test('saving a duplicate scenario asks before overwriting', () => {
+  resetApp();
+  const result = page(`(() => {
+    state.scenarios = parseInput('### Dupe\\nHero: UTG\\nSpot: rfi\\nRaise: AA').scenarios;
+    state.initialized = true;
+    saveState();
+    let calls = 0;
+    const original = window.confirm;
+    window.confirm = () => { calls++; return false; };
+    document.getElementById('builderScenarioName').value = 'Dupe';
+    document.getElementById('builderHero').value = 'UTG';
+    document.getElementById('builderSpot').value = 'rfi';
+    document.getElementById('builderAction').value = 'Call';
+    renderBuilderGrid();
+    document.querySelector('#builderGrid [data-hand="KK"]').click();
+    document.getElementById('builderSaveBtn').click();
+    const afterNo = state.scenarios.Dupe.handAction.AA;
+    window.confirm = () => { calls++; return true; };
+    document.getElementById('builderSaveBtn').click();
+    const afterYes = {
+      aa: state.scenarios.Dupe.handAction.AA,
+      kk: state.scenarios.Dupe.handAction.KK,
+    };
+    window.confirm = original;
+    return { calls, afterNo, afterYes };
+  })()`);
+  assert.ok(result.calls >= 2);
+  assert.strictEqual(result.afterNo, 'Raise');
+  assert.strictEqual(result.afterYes.kk, 'Call');
+});
+
+test('builder grid supports arrow navigation and Enter toggling', () => {
+  resetApp();
+  const result = page(`(() => {
+    document.getElementById('builderAction').value = 'Raise';
+    renderBuilderGrid();
+    const aa = document.querySelector('#builderGrid [data-hand="AA"]');
+    aa.focus();
+    aa.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    const nextHand = document.activeElement && document.activeElement.dataset.hand;
+    aa.focus();
+    aa.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    const aaAfter = document.querySelector('#builderGrid [data-hand="AA"]');
+    return {
+      nextHand,
+      pressed: aaAfter.getAttribute('aria-pressed'),
+      label: aaAfter.getAttribute('aria-label'),
+    };
+  })()`);
+  assert.strictEqual(result.nextHand, 'AKs');
+  assert.strictEqual(result.pressed, 'true');
+  assert.ok(result.label.includes('AA') && result.label.includes('Raise'));
+});
+
+test('Train now focuses the saved scenario and switches to Drill', () => {
+  resetApp();
+  const result = page(`(() => {
+    document.getElementById('builderScenarioName').value = 'Grid Train';
+    document.getElementById('builderHero').value = 'UTG';
+    document.getElementById('builderSpot').value = 'rfi';
+    document.getElementById('builderAction').value = 'Raise';
+    renderBuilderGrid();
+    document.querySelector('#builderGrid [data-hand="AA"]').click();
+    document.getElementById('builderSaveBtn').click();
+    document.getElementById('builderTrainBtn').click();
+    return {
+      focus: drillFocus && drillFocus.scenarioName,
+      drillActive: document.getElementById('tab-drill').classList.contains('active'),
+      questionVisible: document.getElementById('question').style.display,
+    };
+  })()`);
+  assert.strictEqual(result.focus, 'Grid Train');
+  assert.strictEqual(result.drillActive, true);
+  assert.strictEqual(result.questionVisible, 'block');
+});
+
+test('import status region is exposed to assistive technology', () => {
+  resetApp();
+  const attrs = page(`(() => {
+    const el = document.getElementById('importStatus');
+    return { role: el.getAttribute('role'), live: el.getAttribute('aria-live') };
+  })()`);
+  assert.strictEqual(attrs.role, 'status');
+  assert.strictEqual(attrs.live, 'polite');
 });
 
 let failed = 0;

@@ -11,13 +11,7 @@ function refreshAll() {
 }
 
 function setStatus(message, kind) {
-  if (!importStatus) return;
-  importStatus.textContent = message;
-  importStatus.className = 'status' + (kind ? ' ' + kind : '');
-}
-
-function setImageStatus(message, kind) {
-  const el = document.getElementById('imageStatus');
+  const el = importStatus || document.getElementById('importStatus');
   if (!el) return;
   el.textContent = message;
   el.className = 'status' + (kind ? ' ' + kind : '');
@@ -35,44 +29,11 @@ function switchTab(name) {
   if (name === 'ranges') renderRanges();
   if (name === 'stats') renderCumulativeStats();
   if (name === 'weakness') renderWeaknessHunter();
+  if (name === 'import') renderBuilderGrid();
   if (name === 'drill') {
     renderDrillFocus();
     updateDueCount();
   }
-}
-
-function restoreBackup(file) {
-  const reader = new FileReader();
-  reader.onload = () => {
-    let data;
-    try {
-      data = JSON.parse(String(reader.result || ''));
-    } catch (e) {
-      setStatus('That file is not valid JSON.', 'bad');
-      return;
-    }
-    if (!isPlainObject(data) || !isPlainObject(data.scenarios)) {
-      setStatus('Backup file is missing a valid "scenarios" object.', 'bad');
-      return;
-    }
-    if (!confirm('Restore this backup? It will replace the current ranges and progress.')) return;
-    state = normalizeLoadedState({
-      scenarios: data.scenarios,
-      progress: isPlainObject(data.progress) ? data.progress : {},
-      settings: isPlainObject(data.settings) ? data.settings : { includeFold: true, positionFilter: 'all' },
-      initialized: true,
-    });
-    if (!isPlainObject(state.settings)) state.settings = { includeFold: true, positionFilter: 'all' };
-    if (typeof state.settings.includeFold !== 'boolean') state.settings.includeFold = true;
-    if (!VALID_POSITION_SET.has(state.settings.positionFilter)) state.settings.positionFilter = 'all';
-    state.initialized = true;
-    saveState();
-    refreshAll();
-    newSession();
-    setStatus('Backup restored: ' + Object.keys(state.scenarios).length + ' scenario(s).', 'good');
-  };
-  reader.onerror = () => setStatus('Could not read that backup file.', 'bad');
-  reader.readAsText(file);
 }
 
 function wireEvents() {
@@ -101,6 +62,28 @@ function wireEvents() {
   document.getElementById('nextBtn').addEventListener('click', startQuestion);
   document.getElementById('emptyExactBtn').addEventListener('click', () => loadExactRanges(false));
   document.getElementById('resetStatsBtn').addEventListener('click', resetProgress);
+  const importAddBtn = document.getElementById('importAddBtn');
+  if (importAddBtn) importAddBtn.addEventListener('click', () => handleImport('add'));
+  const importReplaceBtn = document.getElementById('importReplaceBtn');
+  if (importReplaceBtn) importReplaceBtn.addEventListener('click', () => handleImport('replace'));
+  const builderName = document.getElementById('builderScenarioName');
+  if (builderName) builderName.addEventListener('change', prefillBuilderFromScenario);
+  if (builderActionSelect) builderActionSelect.addEventListener('change', renderBuilderGrid);
+  const builderClearBtn = document.getElementById('builderClearBtn');
+  if (builderClearBtn) builderClearBtn.addEventListener('click', () => {
+    clearBuilderGrid();
+    setStatus('Grid cleared.', 'good');
+  });
+  const builderSaveBtn = document.getElementById('builderSaveBtn');
+  if (builderSaveBtn) builderSaveBtn.addEventListener('click', saveBuiltScenario);
+  const builderTrainBtn = document.getElementById('builderTrainBtn');
+  if (builderTrainBtn) builderTrainBtn.addEventListener('click', trainBuiltScenario);
+  const loadExactBtn = document.getElementById('loadExactBtn');
+  if (loadExactBtn) loadExactBtn.addEventListener('click', () => loadExactRanges(true));
+  const resetProgressBtn = document.getElementById('resetProgressBtn');
+  if (resetProgressBtn) resetProgressBtn.addEventListener('click', resetProgress);
+  const clearAllBtn = document.getElementById('clearAllBtn');
+  if (clearAllBtn) clearAllBtn.addEventListener('click', clearEverything);
   const clearFocusBtn = document.getElementById('clearDrillFocusBtn');
   if (clearFocusBtn) clearFocusBtn.addEventListener('click', newSession);
   const weaknessTab = document.getElementById('tab-weakness');
@@ -145,6 +128,9 @@ function init() {
   rangeScenarioSelect = document.getElementById('rangeScenario');
   positionFilterSelect = document.getElementById('positionFilter');
   includeFoldCheckbox = document.getElementById('includeFold');
+  importText = document.getElementById('importText');
+  importStatus = document.getElementById('importStatus');
+  builderActionSelect = document.getElementById('builderAction');
   const footerYear = document.getElementById('footerYear');
   if (footerYear) footerYear.textContent = String(new Date().getFullYear());
 
@@ -161,7 +147,7 @@ function init() {
         oldSample = false;
       }
     }
-    if (!state.initialized || !names.length || oldSample) {
+    if (!state.initialized || oldSample) {
       try {
         state.scenarios = parseInput(EXACT_RANGES_TEXT).scenarios;
         state.rangeSet = EXACT_RANGE_SET;
@@ -187,7 +173,7 @@ function init() {
   saveState();
   wireEvents();
   refreshAll();
-  renderImageGrid();
+  renderBuilderGrid();
   newSession();
 }
 

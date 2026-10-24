@@ -127,7 +127,7 @@ function renderRanges() {
     item.className = 'legend-item';
     const swatch = document.createElement('span');
     swatch.className = 'swatch';
-    swatch.style.background = builderColor(action);
+    swatch.style.background = actionColor(action);
     const label = document.createElement('span');
     label.textContent = action + ' (' + count + ')';
     item.appendChild(swatch);

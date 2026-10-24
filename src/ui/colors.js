@@ -1,19 +1,5 @@
 'use strict';
 
-function builderColor(action) {
-  const norm = normAction(action);
-  const custom = imageColors[norm];
-  return /^#[0-9a-fA-F]{6}$/.test(custom || '') ? custom : actionColor(action);
-}
-
-function syncBuilderColor() {
-  const input = document.getElementById('imageColor');
-  if (!input) return;
-  const action = imageActionSelect ? imageActionSelect.value : 'Raise';
-  const color = builderColor(action);
-  if (/^#[0-9a-fA-F]{6}$/.test(color)) input.value = color;
-}
-
 function actionColor(action) {
   const norm = normAction(action);
   if (COMMON_COLORS[norm]) return COMMON_COLORS[norm];
