@@ -9,6 +9,9 @@ const { JSDOM } = require('jsdom');
 const { loadAppHtml } = require('./helpers/load-app');
 
 const html = loadAppHtml();
+const LEGACY_KEY = 'preflopRangeTrainer.v1';
+const SCENARIOS_KEY = 'preflopRangeTrainer.scenarios.v1';
+const PROGRESS_KEY = 'preflopRangeTrainer.progress.v1';
 
 const dom = new JSDOM(html, {
   url: 'http://localhost/',
@@ -29,10 +32,24 @@ function createApp(seed) {
     beforeParse(window) {
       window.confirm = () => true;
       window.fetch = () => new Promise(() => {});
-      if (seed) window.localStorage.setItem('preflopRangeTrainer.v1', seed);
+      if (seed && typeof seed === 'string') {
+        window.localStorage.setItem(LEGACY_KEY, seed);
+      } else if (seed) {
+        if (seed.scenarios) window.localStorage.setItem(SCENARIOS_KEY, seed.scenarios);
+        if (seed.progress) window.localStorage.setItem(PROGRESS_KEY, seed.progress);
+        if (seed.legacy) window.localStorage.setItem(LEGACY_KEY, seed.legacy);
+      }
     },
   });
   return { dom: seeded, window: seeded.window };
+}
+
+function storageSnapshot(win) {
+  return {
+    scenarios: win.localStorage.getItem(SCENARIOS_KEY),
+    progress: win.localStorage.getItem(PROGRESS_KEY),
+    legacy: win.localStorage.getItem(LEGACY_KEY),
+  };
 }
 
 function page(code) {
@@ -630,7 +647,7 @@ test('import text adds a scenario and it survives reload', () => {
   assert.strictEqual(result.after, result.before + 1);
   assert.ok(result.names.includes('Custom RFI'));
   assert.ok(result.status.includes('Imported'));
-  const raw = window.localStorage.getItem('preflopRangeTrainer.v1');
+  const raw = storageSnapshot(window);
   const reloaded = createApp(raw);
   const names = reloaded.window.eval('Object.keys(state.scenarios)');
   assert.ok(names.includes('Custom RFI'));
@@ -700,7 +717,7 @@ test('grid builder saves a scenario that survives reload and enters the drill po
   assert.strictEqual(result.exists, true);
   assert.strictEqual(result.inPool, true);
   assert.ok(result.labelAfter.includes('AA') && result.labelAfter.includes('Raise'));
-  const raw = window.localStorage.getItem('preflopRangeTrainer.v1');
+  const raw = storageSnapshot(window);
   const reloaded = createApp(raw);
   const names = reloaded.window.eval('Object.keys(state.scenarios)');
   assert.ok(names.includes('Grid RFI'));
@@ -715,7 +732,7 @@ test('clear all keeps the app empty after reload', () => {
     return Object.keys(state.scenarios).length;
   })()`);
   assert.strictEqual(count, 0);
-  const raw = window.localStorage.getItem('preflopRangeTrainer.v1');
+  const raw = storageSnapshot(window);
   const reloaded = createApp(raw);
   const reloadedCount = reloaded.window.eval('Object.keys(state.scenarios).length');
   assert.strictEqual(reloadedCount, 0);
@@ -885,6 +902,141 @@ test('session size setting limits the queue and defaults to 50', () => {
   assert.strictEqual(result.defaults, 50);
   assert.strictEqual(result.small, 20);
   assert.strictEqual(result.all, result.pool);
+});
+
+test('ranges and progress are stored in separate localStorage keys', () => {
+  resetApp();
+  const result = page(`(() => {
+    state.progress = { 'UTG RFI::AA': { box: 1, seen: 1, correct: 1, wrong: 0, last: 1, due: 2 } };
+    saveScenariosState();
+    saveProgressNow();
+    return {
+      scenarios: localStorage.getItem('preflopRangeTrainer.scenarios.v1'),
+      progress: localStorage.getItem('preflopRangeTrainer.progress.v1'),
+      legacy: localStorage.getItem('preflopRangeTrainer.v1'),
+    };
+  })()`);
+  assert.ok(result.scenarios && result.scenarios.includes('UTG RFI'));
+  assert.ok(result.progress && result.progress.includes('UTG RFI::AA'));
+  assert.strictEqual(result.legacy, null);
+});
+
+test('legacy state migrates to the new localStorage keys', () => {
+  const legacy = JSON.stringify({
+    scenarios: {
+      'Legacy RFI': {
+        name: 'Legacy RFI',
+        description: '',
+        meta: { hero: 'UTG', spot: 'rfi' },
+        actions: [{ norm: 'raise', display: 'Raise', hands: ['AA'] }],
+        handAction: {},
+        inRange: ['AA'],
+        drillActions: ['Raise', 'Fold'],
+      },
+    },
+    progress: { 'Legacy RFI::AA': { box: 2, seen: 3, correct: 2, wrong: 1, last: 1, due: 9999999999999 } },
+    settings: { includeFold: false, positionFilter: 'all', sessionSize: 20 },
+    initialized: true,
+    rangeSet: 'custom',
+  });
+  const app = createApp(legacy);
+  const result = app.window.eval(`({
+    scenario: !!state.scenarios['Legacy RFI'],
+    box: state.progress['Legacy RFI::AA'].box,
+    sessionSize: state.settings.sessionSize,
+    scenariosKey: localStorage.getItem('preflopRangeTrainer.scenarios.v1'),
+    progressKey: localStorage.getItem('preflopRangeTrainer.progress.v1'),
+  })`);
+  assert.strictEqual(result.scenario, true);
+  assert.strictEqual(result.box, 2);
+  assert.strictEqual(result.sessionSize, 20);
+  assert.ok(result.scenariosKey && result.scenariosKey.includes('Legacy RFI'));
+  assert.ok(result.progressKey && result.progressKey.includes('Legacy RFI::AA'));
+  app.dom.window.close();
+});
+
+test('corrupt ranges are preserved and are not replaced by the exact ranges', () => {
+  const app = createApp({ scenarios: '{bad json' });
+  const result = app.window.eval(`({
+    count: Object.keys(state.scenarios).length,
+    status: document.getElementById('importStatus').textContent,
+    stored: localStorage.getItem('preflopRangeTrainer.scenarios.v1'),
+    backups: Object.keys(localStorage).filter(key => key.includes('.corrupt.')),
+  })`);
+  assert.strictEqual(result.count, 0);
+  assert.ok(result.status.toLowerCase().includes('could not be read'), result.status);
+  assert.strictEqual(result.stored, '{bad json');
+  assert.ok(result.backups.length > 0);
+  app.dom.window.close();
+});
+
+test('corrupt progress preserves ranges and shows a warning', () => {
+  const scenariosState = JSON.stringify({
+    version: 2,
+    scenarios: {
+      'Saved RFI': {
+        name: 'Saved RFI',
+        description: '',
+        meta: { hero: 'UTG', spot: 'rfi' },
+        actions: [{ norm: 'raise', display: 'Raise', hands: ['AA'] }],
+        handAction: {},
+        inRange: ['AA'],
+        drillActions: ['Raise', 'Fold'],
+      },
+    },
+    settings: { includeFold: false, positionFilter: 'all', sessionSize: 50 },
+    initialized: true,
+    rangeSet: 'custom',
+  });
+  const app = createApp({ scenarios: scenariosState, progress: '{bad progress' });
+  const result = app.window.eval(`({
+    scenario: !!state.scenarios['Saved RFI'],
+    progressCount: Object.keys(state.progress).length,
+    status: document.getElementById('importStatus').textContent,
+  })`);
+  assert.strictEqual(result.scenario, true);
+  assert.strictEqual(result.progressCount, 0);
+  assert.ok(result.status.toLowerCase().includes('progress could not be read'), result.status);
+  assert.strictEqual(app.window.localStorage.getItem('preflopRangeTrainer.progress.v1'), '{bad progress');
+  app.dom.window.close();
+});
+
+test('progress writes are debounced and can be flushed', () => {
+  resetApp();
+  const result = page(`(() => {
+    localStorage.removeItem('preflopRangeTrainer.progress.v1');
+    const original = Storage.prototype.setItem;
+    state.progress = { 'UTG RFI::AA': { box: 0, seen: 1, correct: 0, wrong: 1, last: 1, due: 1 } };
+    saveProgress();
+    const immediate = localStorage.getItem('preflopRangeTrainer.progress.v1');
+    flushProgressSave();
+    const flushed = localStorage.getItem('preflopRangeTrainer.progress.v1');
+    Storage.prototype.setItem = original;
+    return { immediate, flushed };
+  })()`);
+  assert.strictEqual(result.immediate, null);
+  assert.ok(result.flushed && result.flushed.includes('UTG RFI::AA'));
+});
+
+test('a storage quota failure shows a visible warning', () => {
+  resetApp();
+  const result = page(`(() => {
+    const original = Storage.prototype.setItem;
+    storageWriteFailed = false;
+    Storage.prototype.setItem = () => { throw new Error('QuotaExceededError'); };
+    try {
+      state.progress = { 'UTG RFI::AA': { box: 0, seen: 1, correct: 0, wrong: 1, last: 1, due: 1 } };
+      saveProgressNow();
+    } finally {
+      Storage.prototype.setItem = original;
+    }
+    return {
+      text: document.getElementById('importStatus').textContent,
+      className: document.getElementById('importStatus').className,
+    };
+  })()`);
+  assert.ok(result.text.toLowerCase().includes('could not save'), result.text);
+  assert.ok(result.className.includes('bad'));
 });
 
 let failed = 0;

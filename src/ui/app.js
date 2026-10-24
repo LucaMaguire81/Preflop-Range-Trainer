@@ -46,7 +46,7 @@ function wireEvents() {
     positionFilterSelect.addEventListener('change', () => {
       const value = positionFilterSelect.value;
       state.settings.positionFilter = VALID_POSITION_SET.has(value) ? value : 'all';
-      saveState();
+      saveScenariosState();
       newSession();
     });
   }
@@ -54,13 +54,13 @@ function wireEvents() {
   if (sessionSizeSelect) {
     sessionSizeSelect.addEventListener('change', () => {
       state.settings.sessionSize = Number(sessionSizeSelect.value);
-      saveState();
+      saveScenariosState();
       newSession();
     });
   }
   includeFoldCheckbox.addEventListener('change', () => {
     state.settings.includeFold = includeFoldCheckbox.checked;
-    saveState();
+    saveScenariosState();
     newSession();
   });
 
@@ -143,28 +143,53 @@ function init() {
   const footerYear = document.getElementById('footerYear');
   if (footerYear) footerYear.textContent = String(new Date().getFullYear());
 
+  let shouldSaveScenarios = false;
+  let shouldSaveProgress = false;
   const loaded = loadState();
-  if (loaded) {
-    state = normalizeLoadedState(loaded);
-    const names = Object.keys(state.scenarios);
-    let oldSample = false;
-    if (!state.rangeSet && names.length) {
-      try {
-        const sampleNames = new Set(Object.keys(parseInput(SAMPLE_TEXT).scenarios));
-        oldSample = names.every(name => sampleNames.has(name));
-      } catch (e) {
-        oldSample = false;
-      }
-    }
-    if (!state.initialized || oldSample) {
-      try {
-        state.scenarios = parseInput(EXACT_RANGES_TEXT).scenarios;
-        state.rangeSet = EXACT_RANGE_SET;
-      } catch (e) {
-        state.scenarios = {};
-      }
+
+  if (scenariosCorrupt) {
+    state = defaultState();
+    state.initialized = true;
+    state.rangeSet = 'corrupt';
+  } else if (loaded) {
+    try {
+      state = normalizeLoadedState(loaded);
+    } catch (e) {
+      const raw = readStorage(SCENARIOS_KEY) || readStorage(STORAGE_KEY);
+      const backup = raw ? preserveCorruptValue(SCENARIOS_KEY, raw) : null;
+      storageLoadError = {
+        type: 'ranges',
+        message: 'Saved ranges are invalid and were not loaded.' +
+          (backup ? ' The original value was preserved in ' + backup + '.' : '') +
+          ' Import or clear data explicitly to continue.',
+      };
+      scenariosCorrupt = true;
+      state = defaultState();
       state.initialized = true;
-      saveState();
+      state.rangeSet = 'corrupt';
+    }
+    if (!scenariosCorrupt) {
+      const names = Object.keys(state.scenarios);
+      let oldSample = false;
+      if (!state.rangeSet && names.length) {
+        try {
+          const sampleNames = new Set(Object.keys(parseInput(SAMPLE_TEXT).scenarios));
+          oldSample = names.every(name => sampleNames.has(name));
+        } catch (e) {
+          oldSample = false;
+        }
+      }
+      if (!state.initialized || oldSample) {
+        try {
+          state.scenarios = parseInput(EXACT_RANGES_TEXT).scenarios;
+          state.rangeSet = EXACT_RANGE_SET;
+        } catch (e) {
+          state.scenarios = {};
+        }
+        state.initialized = true;
+        shouldSaveScenarios = true;
+        shouldSaveProgress = true;
+      }
     }
   } else {
     state = defaultState();
@@ -175,12 +200,25 @@ function init() {
       state.scenarios = {};
     }
     state.initialized = true;
-    saveState();
+    shouldSaveScenarios = true;
+    shouldSaveProgress = true;
   }
 
   pruneProgress();
-  saveState();
+  if (legacyMigrationPending) {
+    shouldSaveScenarios = true;
+    shouldSaveProgress = true;
+  }
+  if (scenariosCorrupt) {
+    shouldSaveScenarios = false;
+    shouldSaveProgress = false;
+  }
+  if (progressCorrupt) shouldSaveProgress = false;
+  if (shouldSaveScenarios) saveScenariosState();
+  if (shouldSaveProgress) saveProgressNow();
+  if (storageLoadError && !storageWriteFailed) setStatus(storageLoadError.message, 'bad');
   wireEvents();
+  window.addEventListener('pagehide', flushProgressSave);
   refreshAll();
   renderBuilderGrid();
   newSession();

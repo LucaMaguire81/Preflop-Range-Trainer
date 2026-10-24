@@ -7,6 +7,8 @@ const PLAYER_NAMES = [
   'João', 'Leonardo', 'Mariana', 'Marta', 'Miguel', 'Nuno', 'Pedro', 'Rafael', 'Sofia', 'Tiago',
 ];
 const STORAGE_KEY = 'preflopRangeTrainer.v1';
+const SCENARIOS_KEY = 'preflopRangeTrainer.scenarios.v1';
+const PROGRESS_KEY = 'preflopRangeTrainer.progress.v1';
 const INTERVALS = [
   30 * 1000,
   2 * 60 * 1000,

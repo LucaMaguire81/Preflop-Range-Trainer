@@ -19,6 +19,12 @@ let importStatus;
 let builderActionSelect;
 let builderGrid = {};
 let lastBuiltScenarioName = null;
+let storageLoadError = null;
+let legacyMigrationPending = false;
+let scenariosCorrupt = false;
+let progressCorrupt = false;
+let storageWriteFailed = false;
+let progressSaveTimer = null;
 
 function getPositionFilter() {
   const value = state && state.settings ? state.settings.positionFilter : 'all';
@@ -39,32 +45,157 @@ function defaultState() {
   };
 }
 
-function loadState() {
+function readStorage(key) {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
-    const data = JSON.parse(raw);
-    if (!isPlainObject(data) || !isPlainObject(data.scenarios)) return null;
-    if (!isPlainObject(data.progress)) data.progress = {};
-    if (!isPlainObject(data.settings)) data.settings = { includeFold: true, positionFilter: 'all', sessionSize: 50 };
-    if (typeof data.settings.includeFold !== 'boolean') data.settings.includeFold = true;
-    if (!VALID_POSITION_SET.has(data.settings.positionFilter)) data.settings.positionFilter = 'all';
-    data.settings.sessionSize = normalizeSessionSize(data.settings.sessionSize);
-    if (typeof data.initialized !== 'boolean') {
-      data.initialized = Object.keys(data.scenarios).length > 0;
-    }
-    return data;
+    return localStorage.getItem(key);
   } catch (e) {
     return null;
   }
 }
 
-function saveState() {
+function preserveCorruptValue(key, raw) {
+  if (!raw) return null;
+  const backupKey = key + '.corrupt.' + Date.now();
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    localStorage.setItem(backupKey, raw);
+    return backupKey;
   } catch (e) {
-    // Storage can be unavailable (private mode, file restrictions). The app still works in memory.
+    return null;
   }
+}
+
+function parseStoredJson(key, raw, label) {
+  try {
+    return JSON.parse(raw);
+  } catch (e) {
+    const backup = preserveCorruptValue(key, raw);
+    storageLoadError = {
+      type: label,
+      raw,
+      message: 'Saved ' + label + ' could not be read.' +
+        (backup ? ' The original value was preserved in ' + backup + '.' : '') +
+        ' It was not loaded; import or clear data explicitly to continue.',
+    };
+    return null;
+  }
+}
+
+function normalizeLoadedSettings(data) {
+  if (!isPlainObject(data.settings)) data.settings = { includeFold: true, positionFilter: 'all', sessionSize: 50 };
+  if (typeof data.settings.includeFold !== 'boolean') data.settings.includeFold = true;
+  if (!VALID_POSITION_SET.has(data.settings.positionFilter)) data.settings.positionFilter = 'all';
+  data.settings.sessionSize = normalizeSessionSize(data.settings.sessionSize);
+  if (typeof data.initialized !== 'boolean') {
+    data.initialized = Object.keys(data.scenarios).length > 0;
+  }
+  return data;
+}
+
+function loadState() {
+  storageLoadError = null;
+  legacyMigrationPending = false;
+  scenariosCorrupt = false;
+  progressCorrupt = false;
+
+  const scenariosRaw = readStorage(SCENARIOS_KEY);
+  const progressRaw = readStorage(PROGRESS_KEY);
+  const legacyRaw = readStorage(STORAGE_KEY);
+
+  if (scenariosRaw) {
+    const data = parseStoredJson(SCENARIOS_KEY, scenariosRaw, 'ranges');
+    if (!isPlainObject(data) || !isPlainObject(data.scenarios)) {
+      scenariosCorrupt = true;
+      if (!storageLoadError) storageLoadError = { type: 'ranges', message: 'Saved ranges are invalid and were not loaded.' };
+      return null;
+    }
+    data.progress = {};
+    if (progressRaw) {
+      const progressData = parseStoredJson(PROGRESS_KEY, progressRaw, 'progress');
+      if (progressData && isPlainObject(progressData.progress)) {
+        data.progress = progressData.progress;
+      } else if (!progressData) {
+        progressCorrupt = true;
+      }
+    }
+    return normalizeLoadedSettings(data);
+  }
+
+  if (legacyRaw) {
+    const data = parseStoredJson(STORAGE_KEY, legacyRaw, 'ranges');
+    if (!isPlainObject(data) || !isPlainObject(data.scenarios)) {
+      scenariosCorrupt = true;
+      if (!storageLoadError) storageLoadError = { type: 'ranges', message: 'Saved ranges are invalid and were not loaded.' };
+      return null;
+    }
+    if (!isPlainObject(data.progress)) data.progress = {};
+    legacyMigrationPending = true;
+    return normalizeLoadedSettings(data);
+  }
+
+  return null;
+}
+
+function reportStorageFailure(message) {
+  if (storageWriteFailed) return;
+  storageWriteFailed = true;
+  const text = message || 'Could not save data. Check browser storage permissions or free space.';
+  if (typeof setStatus === 'function') {
+    setStatus(text, 'bad');
+    return;
+  }
+  const el = document.getElementById('importStatus');
+  if (el) {
+    el.textContent = text;
+    el.className = 'status bad';
+  }
+}
+
+function saveScenariosState() {
+  try {
+    localStorage.setItem(SCENARIOS_KEY, JSON.stringify({
+      version: 2,
+      scenarios: state.scenarios,
+      settings: state.settings,
+      rangeSet: state.rangeSet,
+      initialized: state.initialized,
+    }));
+    storageWriteFailed = false;
+  } catch (e) {
+    reportStorageFailure('Could not save ranges. Browser storage may be full or blocked.');
+  }
+}
+
+function saveProgressNow() {
+  try {
+    localStorage.setItem(PROGRESS_KEY, JSON.stringify({
+      version: 2,
+      progress: state.progress,
+    }));
+    storageWriteFailed = false;
+  } catch (e) {
+    reportStorageFailure('Could not save progress. Browser storage may be full or blocked.');
+  }
+}
+
+function saveProgress() {
+  if (progressSaveTimer) clearTimeout(progressSaveTimer);
+  progressSaveTimer = setTimeout(() => {
+    progressSaveTimer = null;
+    saveProgressNow();
+  }, 250);
+}
+
+function flushProgressSave() {
+  if (progressSaveTimer) {
+    clearTimeout(progressSaveTimer);
+    progressSaveTimer = null;
+  }
+  saveProgressNow();
+}
+
+function saveState() {
+  saveScenariosState();
+  saveProgressNow();
 }
 
 function normalizeLoadedState(data) {

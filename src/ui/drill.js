@@ -62,7 +62,7 @@ function submitAnswer(chosenAction) {
   const { sc, hand } = current;
   const result = recordAnswer(sc, hand, chosenAction);
   const { correctCategories, chosenCategory, isCorrect } = result;
-  saveState();
+  saveProgress();
 
   const buttons = [...document.querySelectorAll('#qActions .action-btn')];
   for (const btn of buttons) {

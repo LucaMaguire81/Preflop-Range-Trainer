@@ -81,7 +81,7 @@ function handleImport(mode) {
 function resetProgress() {
   if (!confirm('Reset all learning progress and stats? Your ranges will be kept.')) return;
   state.progress = {};
-  saveState();
+  saveProgressNow();
   newSession();
   renderCumulativeStats();
   renderWeaknessHunter();
