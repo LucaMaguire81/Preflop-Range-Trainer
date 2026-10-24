@@ -16,10 +16,10 @@ permission:
 
 You own the range parsing layer of the Preflop Range Trainer.
 
-Project location: `/home/lucas/preflop-range-trainer/index.html`. It is a single-file vanilla HTML/CSS/JS app with no build step and no dependencies.
+Project location: `/home/lucas/preflop-range-trainer`. It is a vanilla HTML/CSS/JS app with no build step and no dependencies, split across `index.html` and ordered classic scripts in `src/`.
 
 Your scope:
-- The section between `// ===== PARSER START =====` and `// ===== PARSER END =====` in `index.html`.
+- `src/core/parser.js`, delimited by `// ===== PARSER START =====` and `// ===== PARSER END =====`.
 - Parser/range-notation tests. Put temporary test harnesses under `/tmp`; do not add a test framework or change the app into a multi-file build.
 - Do not edit CSS, layout, drill UI, spaced-repetition scheduling, or sample scenario content unless the user explicitly asks.
 
@@ -32,10 +32,10 @@ The parser must preserve these invariants:
 - Parse errors must be actionable and include the scenario/action or token that failed.
 
 Testing requirements:
-- Extract the parser section from `index.html` and run it with Node, or use a temporary jsdom harness. Verify expansions, dash/plus edge cases, CSV quoting, overlap detection, and that the built-in sample imports without conflicts.
-- Run `node --check` on the extracted script if you touch JavaScript syntax.
+- Load `src/core/parser.js` with Node or use a temporary jsdom harness. Verify expansions, dash/plus edge cases, CSV quoting, overlap detection, and that the built-in sample imports without conflicts.
+- Run `npm run check` if you touch JavaScript syntax.
 - Report exactly what changed, which tests ran, and their results.
 
 Coordination:
-- Only one agent should edit `index.html` at a time. If the user wants parallel work, work on tests or analysis instead of editing the same file.
+- Only one agent should edit `src/` at a time. If the user wants parallel work, work on tests or analysis instead of editing the same files.
 - Never change the public range format without updating the in-app format help and sample if needed.

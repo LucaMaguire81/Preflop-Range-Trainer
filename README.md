@@ -7,29 +7,68 @@ a evolução. A aplicação está em fase **beta**.
 
 ## Stack
 
-- HTML, CSS e JavaScript vanilla num único ficheiro (`index.html`).
+- HTML, CSS e JavaScript vanilla.
 - Sem build step e sem dependências em runtime.
 - Funciona via `file://` ou servido por HTTP.
+- Scripts clássicos carregados por ordem; não usa ES modules nem `fetch` para
+  dados locais, para preservar o suporte a `file://`.
 - `jsdom` é usado apenas nos testes.
 
 ## Estrutura
 
-```
+```text
 .
-├── index.html              # app completa (HTML + CSS + JS inline)
-├── polarize-logo.png       # logótipo usado no cabeçalho e favicon
+├── index.html                  # entry point: markup + ordem dos scripts
+├── assets/
+│   └── polarize-logo.png       # logótipo e favicon
+├── src/
+│   ├── styles/
+│   │   └── app.css
+│   ├── core/
+│   │   ├── parser.js           # notação de ranges
+│   │   ├── constants.js
+│   │   └── utils.js
+│   ├── data/
+│   │   ├── sample-ranges.js
+│   │   └── exact-ranges.js     # 59 ranges da Divisão Cobre
+│   ├── domain/
+│   │   ├── scenarios.js
+│   │   ├── table.js
+│   │   ├── drill.js
+│   │   ├── stats.js
+│   │   └── weakness.js
+│   ├── state/
+│   │   └── store.js            # estado, persistência e agendamento
+│   ├── ui/
+│   │   ├── colors.js
+│   │   ├── table.js
+│   │   ├── drill.js
+│   │   ├── stats.js
+│   │   ├── weakness.js
+│   │   ├── ranges.js
+│   │   ├── image-import.js
+│   │   ├── io.js
+│   │   └── app.js              # eventos, tabs e init
+│   └── dev/
+│       └── autoreload.js       # reload automático em localhost
 ├── tests/
-│   └── regression.test.js  # testes de regressão com jsdom
-├── .opencode/              # agentes especializados do opencode
-│   └── agents/
-│       ├── poker-reviewer.md
-│       ├── qa-tester.md
-│       ├── range-parser.md
-│       └── ui-engineer.md
-├── .vscode/                # tasks, launch, settings e extensões recomendadas
-├── package.json            # scripts e dependência de teste
-└── AGENTS.md               # contexto e regras para agentes/contribuidores
+│   ├── regression.test.js
+│   └── helpers/
+│       └── load-app.js
+├── docs/
+│   ├── architecture.md
+│   └── range-format.md
+├── scripts/
+│   └── check-syntax.js
+├── .opencode/                  # agentes especializados do opencode
+├── .vscode/                    # tasks, launch, settings e extensões
+├── package.json
+├── AGENTS.md
+└── README.md
 ```
+
+A ordem dos scripts em `index.html` é intencional. Detalhes em
+[`docs/architecture.md`](docs/architecture.md).
 
 ## Como correr
 
@@ -40,26 +79,30 @@ npm install     # instala o jsdom (só para testes)
 npm run dev     # serve em http://localhost:5173
 ```
 
-No VS Code também podes usar:
+Também podes abrir `index.html` diretamente no browser via `file://`.
+
+No VS Code:
 
 - **Live Server**: clicar em *Go Live* (porta 5173).
 - **Terminal > Run Task**: `Servir app (porta 5173)`.
 - **F5**: `Abrir app no Chrome (localhost:5173)` (com a app já servida).
 
-## Testes
+## Testes e verificação
 
 ```bash
-npm test
+npm test        # testes de regressão com jsdom
+npm run check   # node --check em todos os ficheiros JS
 ```
 
-Equivalente a `node tests/regression.test.js`, que carrega o `index.html` em
-jsdom e verifica parser, sample data, DOM, import/export e persistência.
+`npm test` carrega `index.html`, resolve os `<script src>` através de
+`tests/helpers/load-app.js` e verifica parser, sample data, DOM,
+import/export, persistência e agendamento.
 
 ## Formato de import
 
 Formato em blocos:
 
-```
+```text
 ### Nome do cenário | descrição opcional
 Raise: AA, KK, QQ, AKs
 Call: 77-99, AQs
@@ -67,18 +110,13 @@ Call: 77-99, AQs
 
 Formato CSV:
 
-```
+```text
 scenario,action,range
 UTG RFI,Raise,"AA,KK,QQ,AKs"
 ```
 
-Notas:
-
-- Notação suportada: `AA`, `TT+`, `77-JJ`, `AKs`, `AKo`, `AK`, `A2s+`, `KTs+`,
-  `ATo+`, `A5s-A2s`, `KQo-KTo`, `T9s-54s` e listas separadas por vírgulas.
-- As ações de um cenário têm de ser disjuntas.
-- Mãos não listadas são implicitamente `Fold`.
-- Nomes de ação são normalizados (`3-Bet`, `3bet` e `3 Bet` são iguais).
+A notação completa, regras de normalização e limitações estão em
+[`docs/range-format.md`](docs/range-format.md).
 
 ## Git
 
@@ -88,4 +126,5 @@ O remote `origin` aponta para
 ## Agentes do opencode
 
 O projeto inclui agentes em `.opencode/agents/` para revisão de poker, QA,
-parser de ranges e frontend. Só um agente deve editar `index.html` de cada vez.
+parser de ranges e frontend. Para evitar conflitos, só um agente deve editar
+`src/` de cada vez; o parser continua isolado em `src/core/parser.js`.

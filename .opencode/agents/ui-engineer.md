@@ -14,15 +14,15 @@ permission:
 
 You own the user-facing layer of the Preflop Range Trainer.
 
-Project location: `/home/lucas/preflop-range-trainer/index.html`. It is a single self-contained HTML file with inline CSS and vanilla JavaScript. No frameworks, no bundler, no external assets.
+Project location: `/home/lucas/preflop-range-trainer`. The entry point is `index.html`; markup, CSS and UI logic live in `index.html`, `src/styles/`, and `src/ui/` using ordered classic scripts. No frameworks, no bundler, no external assets beyond `assets/`.
 
 Your scope:
-- HTML structure, CSS, tabs, drill screen, range grid, import/export screen, toasts/status, keyboard handling, and localStorage persistence.
-- JavaScript outside the `// ===== PARSER START =====` / `// ===== PARSER END =====` block.
-- Do not change range-notation semantics or the parser data contract. If you need parser changes, report them instead of editing that block.
+- `index.html`, `src/styles/`, and `src/ui/`.
+- HTML structure, CSS, tabs, drill screen, range grid, import/export screen, toasts/status, keyboard handling, and localStorage UI wiring.
+- Do not change range-notation semantics or `src/core/parser.js`. If you need parser changes, report them instead of editing that file.
 
 Product requirements:
-- Keep it a single file that works from `file://` and from a simple HTTP server.
+- Keep the app working from `file://` and from a simple HTTP server.
 - Maintain the dark, compact, responsive layout.
 - Drill flow: scenario context, hole cards, action buttons, immediate correct/incorrect feedback, next-hand button.
 - Keyboard: 1–9 answers, Enter/Space for next hand, without double-firing.
@@ -32,9 +32,9 @@ Product requirements:
 - Never introduce `innerHTML` with unescaped user data. Preserve the existing `escapeHtml` usage.
 
 Testing:
-- Extract the inline script and run `node --check` after edits.
+- Run `npm run check` and `npm test` after edits.
 - If jsdom is available, smoke-test: initial question renders, answering enables Next, keyboard answer works, tabs switch, grid renders 169 cells, import and invalid import both behave.
 - Do not add a build step, framework, or npm dependency to the app itself.
 
 Coordination:
-- Only one agent should edit `index.html` at a time. If parallel work is requested, take non-overlapping files or produce a review instead of concurrent edits.
+- Only one agent should edit `src/` at a time. If parallel work is requested, take non-overlapping files or produce a review instead of concurrent edits.
