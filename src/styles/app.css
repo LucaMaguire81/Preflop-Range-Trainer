@@ -685,7 +685,7 @@
     main { padding: 14px; }
     header { padding: 12px 14px; position: static; }
     .tabs { flex-wrap: nowrap; overflow-x: auto; gap: 10px; padding-bottom: 2px; }
-    .tabs button, .btn, select { min-height: 44px; }
+    .tabs button, .btn, .action-btn, select { min-height: 44px; }
     .card { width: 56px; height: 78px; font-size: 25px; }
     .table-center .card { width: 38px; height: 54px; font-size: 18px; }
     .action-btn { min-width: 92px; padding: 11px 14px; }
