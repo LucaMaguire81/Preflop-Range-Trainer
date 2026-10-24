@@ -21,12 +21,12 @@ npm run check     # node --check em todos os ficheiros JS
 ## Estrutura
 
 - `index.html`: entry point e ordem dos scripts.
-- `src/core/`: parser, constantes e utilitários.
+- `src/core/`: parser, normalização canónica, constantes e utilitários.
 - `src/data/`: ranges de exemplo e ranges exatas.
-- `src/domain/`: lógica de cenários, mesa, drill, estatísticas e weaknesses.
+- `src/domain/`: lógica de cenários, mesa, SRS/drill, estatísticas e weaknesses.
 - `src/state/`: estado, persistência e agendamento.
-- `src/ui/`: DOM, renderização, eventos e import/export.
-- `src/dev/`: apenas ferramentas de desenvolvimento (auto-reload).
+- `src/ui/`: DOM, renderização, eventos, import por texto e grid builder.
+- `src/dev/`: apenas ferramentas de desenvolvimento (auto-reload com `?dev=1`).
 - `tests/`: testes de regressão e helper de carregamento.
 - `docs/`: arquitetura e formato de ranges.
 
@@ -36,6 +36,8 @@ npm run check     # node --check em todos os ficheiros JS
 - Manter scripts clássicos e a ordem definida em `index.html`. Não usar ES
   modules nem `fetch` para dados locais, porque a app tem de funcionar via
   `file://` e por HTTP.
+- `buildScenarioRecord()` em `src/core/parser.js` é a fonte única de
+  normalização de cenários; não duplicar essa lógica.
 - A secção do parser está em `src/core/parser.js`, delimitada por
   `// ===== PARSER START =====` e `// ===== PARSER END =====`. Alterações de
   notação ficam nessa secção.
@@ -62,5 +64,6 @@ npm run check     # node --check em todos os ficheiros JS
 ## Testes
 
 `tests/regression.test.js` usa jsdom, carrega os scripts referenciados por
-`index.html` através de `tests/helpers/load-app.js` e cobre parser, sample data,
-DOM smoke, import/export, persistência e agendamento.
+`index.html` através de `tests/helpers/load-app.js` e cobre parser, import por
+texto, grid builder, persistência/migração, corrupção e quota, SRS, Weakness
+Hunter, acessibilidade, caching e carregamento.

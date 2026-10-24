@@ -14,6 +14,17 @@ a evolução. A aplicação está em fase **beta**.
   dados locais, para preservar o suporte a `file://`.
 - `jsdom` é usado apenas nos testes.
 
+## Funcionalidades
+
+- Drill com repetição espaçada (SRS), tamanho de sessão configurável e foco
+  por cenário ou por mão falhada.
+- Stats cumulativas e Weakness Hunter.
+- Aba Ranges com a grelha 13×13.
+- Aba Import com importação por texto (blocos ou CSV), modos “adicionar” e
+  “substituir”, e criação/edição de ranges numa grelha 13×13.
+- Persistência local de ranges e progresso em chaves separadas.
+- Sem exportação de ficheiros, backup/restauro ou importação de imagens.
+
 ## Estrutura
 
 ```text
@@ -25,7 +36,7 @@ a evolução. A aplicação está em fase **beta**.
 │   ├── styles/
 │   │   └── app.css
 │   ├── core/
-│   │   ├── parser.js           # notação de ranges
+│   │   ├── parser.js           # notação e normalização de cenários
 │   │   ├── constants.js
 │   │   └── utils.js
 │   ├── data/
@@ -34,11 +45,11 @@ a evolução. A aplicação está em fase **beta**.
 │   ├── domain/
 │   │   ├── scenarios.js
 │   │   ├── table.js
-│   │   ├── drill.js
-│   │   ├── stats.js
+│   │   ├── drill.js            # SRS, pool e recordAnswer
+│   │   ├── stats.js            # iterateProgress
 │   │   └── weakness.js
 │   ├── state/
-│   │   └── store.js            # estado, persistência e agendamento
+│   │   └── store.js            # estado, persistência e migração
 │   ├── ui/
 │   │   ├── colors.js
 │   │   ├── table.js
@@ -46,11 +57,11 @@ a evolução. A aplicação está em fase **beta**.
 │   │   ├── stats.js
 │   │   ├── weakness.js
 │   │   ├── ranges.js
-│   │   ├── image-import.js
-│   │   ├── io.js
-│   │   └── app.js              # eventos, tabs e init
+│   │   ├── range-builder.js    # grelha de criação/edição
+│   │   ├── io.js               # import por texto, reset e clear
+│   │   └── app.js              # tabs, eventos, render lazy e init
 │   └── dev/
-│       └── autoreload.js       # reload automático em localhost
+│       └── autoreload.js       # reload automático só com ?dev=1
 ├── tests/
 │   ├── regression.test.js
 │   └── helpers/
@@ -81,6 +92,9 @@ npm run dev     # serve em http://localhost:5173
 
 Também podes abrir `index.html` diretamente no browser via `file://`.
 
+O auto-reload de desenvolvimento só é carregado com `?dev=1`, por exemplo
+`http://localhost:5173/?dev=1`.
+
 No VS Code:
 
 - **Live Server**: clicar em *Go Live* (porta 5173).
@@ -95,15 +109,20 @@ npm run check   # node --check em todos os ficheiros JS
 ```
 
 `npm test` carrega `index.html`, resolve os `<script src>` através de
-`tests/helpers/load-app.js` e verifica parser, sample data, DOM,
-import/export, persistência e agendamento.
+`tests/helpers/load-app.js` e cobre parser, import por texto, grid builder,
+persistência e migração, corrupção de dados, quota, SRS, Weakness Hunter,
+acessibilidade, caching e carregamento.
 
-## Formato de import
+## Importar e criar ranges
 
 Formato em blocos:
 
 ```text
 ### Nome do cenário | descrição opcional
+Hero: UTG
+Spot: rfi
+Opener: UTG
+Aggressor: UTG
 Raise: AA, KK, QQ, AKs
 Call: 77-99, AQs
 ```
@@ -115,8 +134,23 @@ scenario,action,range
 UTG RFI,Raise,"AA,KK,QQ,AKs"
 ```
 
-A notação completa, regras de normalização e limitações estão em
+Na aba **Import** podes colar texto e escolher **Add to existing** ou
+**Replace all**. Nomes duplicados pedem confirmação antes de sobrescrever.
+
+A grelha de criação permite escolher nome, Hero, Spot e ação, pintar células
+com clique/arrastar ou teclado (setas + Enter/Espaço) e guardar. Depois de
+guardar, **Train now** abre o drill focado nesse cenário.
+
+A notação completa, regras de normalização, metadados e limitações estão em
 [`docs/range-format.md`](docs/range-format.md).
+
+## Persistência
+
+- Ranges e settings: `preflopRangeTrainer.scenarios.v1`.
+- Progresso e agendamento: `preflopRangeTrainer.progress.v1`.
+- O formato antigo `preflopRangeTrainer.v1` é migrado automaticamente.
+- Dados corrompidos são preservados numa chave `.corrupt.<timestamp>` e nunca
+  são substituídos silenciosamente pelas 59 ranges.
 
 ## Git
 

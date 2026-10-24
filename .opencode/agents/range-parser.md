@@ -19,7 +19,7 @@ You own the range parsing layer of the Preflop Range Trainer.
 Project location: `/home/lucas/preflop-range-trainer`. It is a vanilla HTML/CSS/JS app with no build step and no dependencies, split across `index.html` and ordered classic scripts in `src/`.
 
 Your scope:
-- `src/core/parser.js`, delimited by `// ===== PARSER START =====` and `// ===== PARSER END =====`.
+- `src/core/parser.js`, delimited by `// ===== PARSER START =====` and `// ===== PARSER END =====`, including the canonical `buildScenarioRecord()` shared with persistence and the grid builder.
 - Parser/range-notation tests. Put temporary test harnesses under `/tmp`; do not add a test framework or change the app into a multi-file build.
 - Do not edit CSS, layout, drill UI, spaced-repetition scheduling, or sample scenario content unless the user explicitly asks.
 

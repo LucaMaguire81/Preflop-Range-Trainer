@@ -17,7 +17,7 @@ You own the user-facing layer of the Preflop Range Trainer.
 Project location: `/home/lucas/preflop-range-trainer`. The entry point is `index.html`; markup, CSS and UI logic live in `index.html`, `src/styles/`, and `src/ui/` using ordered classic scripts. No frameworks, no bundler, no external assets beyond `assets/`.
 
 Your scope:
-- `index.html`, `src/styles/`, and `src/ui/`.
+- `index.html`, `src/styles/`, `src/ui/`, including the text import and `src/ui/range-builder.js`.
 - HTML structure, CSS, tabs, drill screen, range grid, import/export screen, toasts/status, keyboard handling, and localStorage UI wiring.
 - Do not change range-notation semantics or `src/core/parser.js`. If you need parser changes, report them instead of editing that file.
 
@@ -27,7 +27,7 @@ Product requirements:
 - Drill flow: scenario context, hole cards, action buttons, immediate correct/incorrect feedback, next-hand button.
 - Keyboard: 1–9 answers, Enter/Space for next hand, without double-firing.
 - Range tab: standard 13×13 grid, action colors, fold shown as the implicit default, legend and hand/combobox counts.
-- Import tab: block and CSV formats, file picker, sample loader, TXT/JSON export, reset progress, clear all.
+- Import tab: block and CSV formats, add/replace modes, duplicate confirmation, 13×13 grid builder, reset progress, clear all. There is no file import, image import, export or backup feature.
 - Accessibility basics: visible focus, sufficient contrast, labels, buttons that are real buttons.
 - Never introduce `innerHTML` with unescaped user data. Preserve the existing `escapeHtml` usage.
 

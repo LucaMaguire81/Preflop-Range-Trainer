@@ -21,8 +21,8 @@ Required test areas:
 1. Parser: `AA`, `TT+`, `77-JJ`, `AKs`, `AKo`, `AK`, `A2s+`, `KTs+`, `ATo+`, `A5s-A2s`, `KQo-KTo`, `T9s-54s`, CSV quoting, block descriptions, empty ranges, invalid tokens, duplicate/overlap actions.
 2. Sample data: all scenarios import without conflicts; every scenario has at least one non-fold action; action names are normalized consistently.
 3. DOM smoke: initial question renders, action buttons and cards exist, answering enables Next, keyboard 1–9 answers, Enter advances, tabs switch, 13×13 grid has 169 cells, legend and counts render.
-4. Import/export: block import, CSV import, invalid import leaves prior state intact, TXT and JSON export do not throw, reset progress and clear-all work with confirmation stubbed.
-5. Persistence and scheduling: state survives reload via localStorage; wrong answer resets box and makes the hand due immediately; correct answer advances the box and sets a future due time; include-fold toggle changes the pool.
+4. Import and builder: block import, CSV import, add/replace modes, invalid import leaves prior state intact, duplicate confirmation, grid builder persistence, reset progress and clear-all with confirmation stubbed.
+5. Persistence and scheduling: separate scenarios/progress keys survive reload, legacy migration works, corrupted data/quota are surfaced, wrong answer resets box and makes the hand due immediately, correct answer advances the box and sets a future due time, and the SRS queue prioritises due/failed hands.
 
 How to run:
 - Node and Python are available. jsdom can be installed under `/tmp` (e.g. `/tmp/prt-test`) if needed; do not install it in the project.
