@@ -8,22 +8,24 @@
 <link rel="stylesheet" href="src/styles/app.css">
 </head>
 <body>
+<a class="skip-link" href="#main">Skip to content</a>
 <header>
   <div class="brand">
     <img src="assets/polarize-logo.png" alt="Polarize Poker">
     <h1>Preflop Range Trainer <span class="beta-badge" aria-label="Beta version">BETA</span></h1>
   </div>
   <nav class="tabs" role="tablist" aria-label="Sections">
-    <button data-tab="drill" class="active" role="tab" aria-selected="true">Drill</button>
-    <button data-tab="stats" role="tab" aria-selected="false">Stats</button>
-    <button data-tab="weakness" role="tab" aria-selected="false">Weakness Hunter</button>
-    <button data-tab="ranges" role="tab" aria-selected="false">Ranges</button>
-    <button data-tab="import" role="tab" aria-selected="false">Import</button>
+    <button id="tabBtn-drill" data-tab="drill" class="active" role="tab" aria-selected="true" aria-controls="tab-drill" tabindex="0">Drill</button>
+    <button id="tabBtn-stats" data-tab="stats" role="tab" aria-selected="false" aria-controls="tab-stats" tabindex="-1">Stats</button>
+    <button id="tabBtn-weakness" data-tab="weakness" role="tab" aria-selected="false" aria-controls="tab-weakness" tabindex="-1">Weakness Hunter</button>
+    <button id="tabBtn-ranges" data-tab="ranges" role="tab" aria-selected="false" aria-controls="tab-ranges" tabindex="-1">Ranges</button>
+    <button id="tabBtn-import" data-tab="import" role="tab" aria-selected="false" aria-controls="tab-import" tabindex="-1">Import</button>
   </nav>
 </header>
 
-<main>
-  <section id="tab-drill" class="tab active" role="tabpanel">
+<main id="main">
+  <section id="tab-drill" class="tab active" role="tabpanel" aria-labelledby="tabBtn-drill" tabindex="0">
+    <h2 id="drillHeading" class="tab-heading" tabindex="-1">Drill</h2>
     <div class="panel">
       <div class="row between">
         <div class="row">
@@ -59,7 +61,7 @@
           <div class="stat"><b id="statAccuracy">N/A</b><span>Accuracy</span></div>
           <div class="stat"><b id="statStreak">0</b><span>Streak</span></div>
         </div>
-        <div class="hint" id="dueCount"></div>
+        <div class="hint" id="dueCount" role="status" aria-live="polite"></div>
       </div>
     </div>
 
@@ -70,24 +72,27 @@
       </div>
       <div id="drillEmpty" class="empty">
         <div id="drillEmptyText">No ranges loaded yet. Load the Divisão Cobre ranges to start.</div>
-        <div style="margin-top:14px;"><button id="emptyExactBtn" class="btn primary">Load Divisão Cobre ranges (59 charts)</button></div>
+        <div class="row" style="margin-top:14px; justify-content:center;">
+          <button id="emptyExactBtn" class="btn primary" type="button">Load Divisão Cobre ranges (59 charts)</button>
+          <button id="clearFilterBtn" class="btn" type="button" hidden>Clear filter</button>
+        </div>
       </div>
       <div id="drillStart" class="empty" style="display:none">
         <div>Ready to practice? Start the drill when you want.</div>
         <div style="margin-top:14px;"><button id="startDrillBtn" class="btn primary">Start drill</button></div>
       </div>
       <div id="drillComplete" class="empty" style="display:none">
-        <div>Session complete.</div>
+        <h2 id="sessionCompleteHeading" tabindex="-1" style="margin:0 0 8px;">Session complete.</h2>
         <div id="sessionSummary" class="meta" style="margin-top:8px;"></div>
         <div style="margin-top:14px;"><button id="completeNewSessionBtn" class="btn primary">New session</button></div>
       </div>
       <div id="question" style="display:none">
         <div class="question-head">
-          <div class="scenario-name" id="qScenario"></div>
+          <h3 class="scenario-name" id="qScenario" tabindex="-1"></h3>
           <div class="scenario-desc" id="qDescription"></div>
         </div>
         <div class="table-wrap">
-          <div id="positionTable" class="poker-table" role="img" aria-label="6-max table action">
+          <div id="positionTable" class="poker-table" aria-describedby="tableA11ySummary">
             <div class="table-felt">
               <div class="table-center">
                 <div class="pot-display" id="qPotDisplay"><span class="pot-chip" aria-hidden="true"></span><span id="qPotValue">Pot 1.5bb</span></div>
@@ -102,8 +107,10 @@
             <div class="hand-notation" id="qNotation"></div>
           </div>
           <div id="positionTableStatus" class="table-status" role="status" aria-live="polite"></div>
+          <div id="tableA11ySummary" class="sr-only"></div>
         </div>
         <div class="actions" id="qActions"></div>
+        <div id="actionHint" class="hint" hidden></div>
         <div class="feedback" id="qFeedback" aria-live="polite"></div>
         <div class="next-wrap">
           <button id="nextBtn" class="btn primary" disabled>Next hand</button>
@@ -112,7 +119,8 @@
     </div>
   </section>
 
-  <section id="tab-ranges" class="tab" role="tabpanel">
+  <section id="tab-ranges" class="tab" role="tabpanel" aria-labelledby="tabBtn-ranges" tabindex="0">
+    <h2 id="rangesHeading" class="tab-heading" tabindex="-1">Ranges</h2>
     <div class="panel">
       <div class="row between">
         <div class="row">
@@ -126,11 +134,11 @@
     </div>
   </section>
 
-  <section id="tab-stats" class="tab" role="tabpanel">
+  <section id="tab-stats" class="tab" role="tabpanel" aria-labelledby="tabBtn-stats" tabindex="0">
     <div class="panel">
       <div class="row between" style="margin-bottom:12px;">
-        <h2 style="margin:0;">Cumulative stats</h2>
-        <button id="resetStatsBtn" class="btn danger" type="button">Reset stats</button>
+        <h2 id="statsHeading" tabindex="-1" style="margin:0;">Cumulative stats</h2>
+        <button id="resetStatsBtn" class="btn danger" type="button">Reset progress & stats</button>
       </div>
       <div class="stats stats-cumulative" id="cumulativeStats" aria-live="polite">
         <div class="stat"><b id="statTotalSeen">0</b><span>Exercises</span></div>
@@ -155,14 +163,15 @@
         </table>
       </div>
       <div class="hint" style="margin-top:10px;">Derived from all saved answers. Unknown or removed scenarios are ignored.</div>
+      <div class="hint">Reset progress &amp; stats clears saved answers and spaced-repetition scheduling; your ranges are kept.</div>
     </div>
   </section>
 
-  <section id="tab-weakness" class="tab" role="tabpanel">
+  <section id="tab-weakness" class="tab" role="tabpanel" aria-labelledby="tabBtn-weakness" tabindex="0">
     <div class="panel">
       <div class="row between">
         <div>
-          <h2 style="margin:0;">Weakness Hunter</h2>
+          <h2 id="weaknessHeading" tabindex="-1" style="margin:0;">Weakness Hunter</h2>
           <div class="meta" style="margin-top:4px;">Your saved answers, analysed for the spots that need the most attention.</div>
         </div>
       </div>
@@ -183,9 +192,9 @@
     </div>
   </section>
 
-  <section id="tab-import" class="tab" role="tabpanel">
+  <section id="tab-import" class="tab" role="tabpanel" aria-labelledby="tabBtn-import" tabindex="0">
     <div class="panel">
-      <h2>Import ranges</h2>
+      <h2 id="importHeading" class="tab-heading" tabindex="-1">Import ranges</h2>
       <p class="hint">Paste block or CSV ranges. Add to existing or replace everything.</p>
       <label class="sr-only" for="importText">Range text</label>
       <textarea id="importText" spellcheck="false" placeholder="### BTN RFI | Example&#10;Hero: BTN&#10;Spot: rfi&#10;Raise: AA, KK, AKs"></textarea>

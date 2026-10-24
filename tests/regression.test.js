@@ -5,6 +5,8 @@
 // Requires jsdom (test-only; the app itself has no dependencies).
 
 const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
 const { JSDOM } = require('jsdom');
 const { loadAppHtml } = require('./helpers/load-app');
 
@@ -1037,6 +1039,222 @@ test('a storage quota failure shows a visible warning', () => {
   })()`);
   assert.ok(result.text.toLowerCase().includes('could not save'), result.text);
   assert.ok(result.className.includes('bad'));
+});
+
+test('feedback announces correct and incorrect answers textually', () => {
+  resetApp();
+  const result = page(`(() => {
+    const sc = parseInput('### Feedback Test\\nHero: UTG\\nSpot: rfi\\nRaise: AA').scenarios['Feedback Test'];
+    state.scenarios = { 'Feedback Test': sc };
+    state.progress = {};
+    current = { sc, hand: 'AA', key: 'Feedback Test::AA' };
+    renderQuestion();
+    document.querySelector('#qActions [data-action="Raise"]').click();
+    const correct = document.getElementById('qFeedback').textContent;
+    current = { sc, hand: 'AA', key: 'Feedback Test::AA' };
+    renderQuestion();
+    document.querySelector('#qActions [data-action="Fold"]').click();
+    const wrong = document.getElementById('qFeedback').textContent;
+    return {
+      correct,
+      wrong,
+      live: document.getElementById('qFeedback').getAttribute('aria-live'),
+    };
+  })()`);
+  assert.ok(result.correct.includes('Correct'), result.correct);
+  assert.ok(result.correct.includes('Open 2.5bb'), result.correct);
+  assert.ok(result.wrong.includes('Incorrect'), result.wrong);
+  assert.ok(result.wrong.includes('Fold'), result.wrong);
+  assert.ok(result.wrong.includes('Correct:'), result.wrong);
+  assert.strictEqual(result.live, 'polite');
+});
+
+test('due count is announced politely', () => {
+  resetApp();
+  const attrs = page(`(() => {
+    const el = document.getElementById('dueCount');
+    return { role: el.getAttribute('role'), live: el.getAttribute('aria-live') };
+  })()`);
+  assert.strictEqual(attrs.role, 'status');
+  assert.strictEqual(attrs.live, 'polite');
+});
+
+test('focus moves to the question, session summary and tab headings', () => {
+  resetApp();
+  const questionFocus = page('document.activeElement && document.activeElement.id');
+  assert.strictEqual(questionFocus, 'qScenario');
+  const completion = page(`(() => {
+    sessionQueue = [];
+    showSessionComplete();
+    return document.activeElement && document.activeElement.id;
+  })()`);
+  assert.strictEqual(completion, 'sessionCompleteHeading');
+  const tabFocus = page(`(() => {
+    switchTab('stats');
+    return document.activeElement && document.activeElement.id;
+  })()`);
+  assert.strictEqual(tabFocus, 'statsHeading');
+});
+
+test('tabs expose ARIA relationships and arrow-key roving focus', () => {
+  resetApp();
+  const result = page(`(() => {
+    switchTab('drill', false);
+    const drill = document.getElementById('tabBtn-drill');
+    const stats = document.getElementById('tabBtn-stats');
+    const before = {
+      drillControls: drill.getAttribute('aria-controls'),
+      statsControls: stats.getAttribute('aria-controls'),
+      panelLabelledBy: document.getElementById('tab-stats').getAttribute('aria-labelledby'),
+      drillTabIndex: drill.getAttribute('tabindex'),
+      statsTabIndex: stats.getAttribute('tabindex'),
+    };
+    drill.focus();
+    drill.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    return {
+      before,
+      focused: document.activeElement && document.activeElement.id,
+      statsSelected: stats.getAttribute('aria-selected'),
+      statsTabIndexAfter: stats.getAttribute('tabindex'),
+      statsActive: document.getElementById('tab-stats').classList.contains('active'),
+    };
+  })()`);
+  assert.strictEqual(result.before.drillControls, 'tab-drill');
+  assert.strictEqual(result.before.statsControls, 'tab-stats');
+  assert.strictEqual(result.before.panelLabelledBy, 'tabBtn-stats');
+  assert.strictEqual(result.before.drillTabIndex, '0');
+  assert.strictEqual(result.before.statsTabIndex, '-1');
+  assert.strictEqual(result.focused, 'tabBtn-stats');
+  assert.strictEqual(result.statsSelected, 'true');
+  assert.strictEqual(result.statsTabIndexAfter, '0');
+  assert.strictEqual(result.statsActive, true);
+});
+
+test('weakness Train buttons include the scenario in their accessible name', () => {
+  const html = page(`(() => {
+    const group = {
+      name: 'UTG RFI', spotLabel: 'RFI', hero: 'UTG', opponent: '',
+      priority: 50, accuracy: 0.5, attempts: 20, correct: 10, wrong: 10,
+      distinctHands: 5, worstHand: { hand: 'AA', wrong: 3, attempts: 4 },
+    };
+    return { card: weaknessCardHtml(group), item: weaknessItemHtml(group) };
+  })()`);
+  assert.ok(html.card.includes('aria-label="Train UTG RFI"'), html.card);
+  assert.ok(html.item.includes('aria-label="Train UTG RFI"'), html.item);
+});
+
+test('table shows positions and provides an accessible game summary', () => {
+  resetApp();
+  const result = page(`(() => {
+    renderTable(state.scenarios['UTG RFI']);
+    return {
+      positions: [...document.querySelectorAll('#tableSeats .seat-position')].map(el => el.textContent).sort(),
+      summary: document.getElementById('tableA11ySummary').textContent,
+      role: document.getElementById('positionTable').getAttribute('role'),
+      describedBy: document.getElementById('positionTable').getAttribute('aria-describedby'),
+    };
+  })()`);
+  assert.deepStrictEqual(result.positions, ['BB', 'BTN', 'CO', 'MP', 'SB', 'UTG']);
+  assert.ok(result.summary.includes('UTG'), result.summary);
+  assert.ok(result.summary.includes('Pot'), result.summary);
+  assert.strictEqual(result.role, null);
+  assert.strictEqual(result.describedBy, 'tableA11ySummary');
+});
+
+test('tabs have headings and the page has a skip link', () => {
+  const result = page(`(() => ({
+    skip: document.querySelector('.skip-link') && document.querySelector('.skip-link').getAttribute('href'),
+    main: !!document.getElementById('main'),
+    headings: ['drillHeading', 'statsHeading', 'weaknessHeading', 'rangesHeading', 'importHeading']
+      .every(id => !!document.getElementById(id)),
+  }))()`);
+  assert.strictEqual(result.skip, '#main');
+  assert.strictEqual(result.main, true);
+  assert.strictEqual(result.headings, true);
+});
+
+test('action set is derived from the scenario actions', () => {
+  const result = page(`(() => {
+    const rfi = parseInput('### RFI Test\\nHero: UTG\\nSpot: rfi\\nRaise: AA').scenarios['RFI Test'];
+    const vs = parseInput('### Vs Test\\nHero: BB\\nSpot: vs_rfi\\nOpener: BTN\\nAggressor: BTN\\n3-Bet: AA\\nCall: KK').scenarios['Vs Test'];
+    return { rfi: getAvailableActions(rfi), vs: getAvailableActions(vs) };
+  })()`);
+  assert.deepStrictEqual(result.rfi, ['Fold', 'Raise']);
+  assert.deepStrictEqual(result.vs, ['Fold', 'Call', 'Raise']);
+});
+
+test('RFI explains why Call is unavailable', () => {
+  resetApp();
+  const result = page(`(() => {
+    const sc = parseInput('### RFI Hint\\nHero: UTG\\nSpot: rfi\\nRaise: AA').scenarios['RFI Hint'];
+    state.scenarios = { 'RFI Hint': sc };
+    current = { sc, hand: 'AA', key: 'RFI Hint::AA' };
+    renderQuestion();
+    return {
+      hintHidden: document.getElementById('actionHint').hidden,
+      hint: document.getElementById('actionHint').textContent,
+      hasCall: !!document.querySelector('#qActions [data-action="Call"]'),
+    };
+  })()`);
+  assert.strictEqual(result.hasCall, false);
+  assert.strictEqual(result.hintHidden, false);
+  assert.ok(result.hint.toLowerCase().includes('call'), result.hint);
+});
+
+test('empty drill state shows the right actions for filters', () => {
+  resetApp();
+  const filtered = page(`(() => {
+    state.scenarios = parseInput('### UTG RFI\\nHero: UTG\\nSpot: rfi\\nRaise: AA').scenarios;
+    state.settings.positionFilter = 'BTN';
+    newSession();
+    return {
+      exactHidden: document.getElementById('emptyExactBtn').hidden,
+      clearHidden: document.getElementById('clearFilterBtn').hidden,
+    };
+  })()`);
+  assert.strictEqual(filtered.exactHidden, true);
+  assert.strictEqual(filtered.clearHidden, false);
+  const cleared = page(`(() => {
+    document.getElementById('clearFilterBtn').click();
+    return {
+      filter: state.settings.positionFilter,
+      exactHidden: document.getElementById('emptyExactBtn').hidden,
+      clearHidden: document.getElementById('clearFilterBtn').hidden,
+      startVisible: document.getElementById('drillStart').style.display,
+    };
+  })()`);
+  assert.strictEqual(cleared.filter, 'all');
+  assert.strictEqual(cleared.exactHidden, true);
+  assert.strictEqual(cleared.clearHidden, true);
+  assert.strictEqual(cleared.startVisible, 'block');
+  const empty = page(`(() => {
+    state.scenarios = {};
+    state.settings.positionFilter = 'all';
+    newSession();
+    return {
+      exactHidden: document.getElementById('emptyExactBtn').hidden,
+      clearHidden: document.getElementById('clearFilterBtn').hidden,
+    };
+  })()`);
+  assert.strictEqual(empty.exactHidden, false);
+  assert.strictEqual(empty.clearHidden, true);
+});
+
+test('reset action is labelled as progress and stats', () => {
+  const labels = page(`(() => ({
+    stats: document.getElementById('resetStatsBtn').textContent,
+    importTab: document.getElementById('resetProgressBtn').textContent,
+  }))()`);
+  assert.strictEqual(labels.stats, 'Reset progress & stats');
+  assert.strictEqual(labels.importTab, 'Reset progress & stats');
+});
+
+test('CSS includes reduced motion, mobile and contrast safeguards', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'styles', 'app.css'), 'utf8');
+  assert.ok(css.includes('prefers-reduced-motion'), 'reduced motion');
+  assert.ok(css.includes('min-height: 44px'), 'touch targets');
+  assert.ok(css.includes('position: static'), 'mobile header');
+  assert.ok(css.includes('paint-order: stroke fill'), 'mixed cell contrast');
 });
 
 let failed = 0;

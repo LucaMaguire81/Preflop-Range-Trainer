@@ -33,6 +33,11 @@ function renderTable(sc) {
     const slot = heroIdx === -1 ? posIdx : (posIdx - heroIdx + POSITIONS.length) % POSITIONS.length;
     el.dataset.slot = String(slot);
 
+    const positionEl = document.createElement('div');
+    positionEl.className = 'seat-position';
+    positionEl.textContent = seat.pos;
+    el.appendChild(positionEl);
+
     const nameEl = document.createElement('div');
     nameEl.className = 'seat-name';
     nameEl.textContent = seat.hero ? 'You' : (nameByPos[seat.pos] || 'Player');
@@ -115,10 +120,18 @@ function renderTable(sc) {
     }
   }
 
-  const tableEl = document.getElementById('positionTable');
-  if (tableEl) {
-    const heroText = tableState.meta.hero ? 'Hero ' + tableState.meta.hero + '. ' : '';
-    const spotText = tableState.meta.spot ? 'Spot ' + tableState.meta.spot.replace(/_/g, ' ') + '. ' : '';
-    tableEl.setAttribute('aria-label', '6-max table action. ' + heroText + spotText + (tableState.warnings.length ? 'Incomplete scenario. ' : ''));
+  const summaryEl = document.getElementById('tableA11ySummary');
+  if (summaryEl) {
+    const heroText = tableState.meta.hero ? 'Hero ' + tableState.meta.hero + '.' : '';
+    const spotText = tableState.meta.spot ? 'Spot ' + tableState.meta.spot.replace(/_/g, ' ') + '.' : '';
+    const seatText = tableState.seats.map(seat => {
+      const action = badgeLabel(seat.badge || 'Fold', tableState.sizing);
+      const bet = seat.betAmount ? ' ' + formatBb(seat.betAmount) : '';
+      return seat.pos + (seat.hero ? ' (hero)' : '') + ': ' + action + bet + (seat.toAct ? ', to act' : '');
+    }).join('. ');
+    const warningText = tableState.warnings.length ? ' Warning: ' + tableState.warnings.join(' ') : '';
+    summaryEl.textContent = [heroText, spotText, seatText, 'Pot ' + formatBb(tableState.pot) + '.', tableState.potNote, warningText]
+      .filter(Boolean)
+      .join(' ');
   }
 }

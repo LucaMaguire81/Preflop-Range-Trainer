@@ -141,9 +141,14 @@ function actionCategory(action) {
 }
 
 function getAvailableActions(sc) {
-  const spot = resolveScenarioMeta(sc).spot;
-  if (spot === 'vs_4bet') return ACTION_ORDER.filter(action => action !== 'Raise');
-  return ACTION_ORDER.slice();
+  const categories = new Set(['Fold']);
+  for (const action of sc.actions || []) categories.add(actionCategory(action.display));
+  if (sc.mix) {
+    for (const parts of Object.values(sc.mix)) {
+      for (const part of parts) categories.add(actionCategory(part.display));
+    }
+  }
+  return ACTION_ORDER.filter(action => categories.has(action));
 }
 
 function actionButtonLabel(category, sc) {

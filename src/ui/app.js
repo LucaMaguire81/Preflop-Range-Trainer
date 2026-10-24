@@ -18,11 +18,12 @@ function setStatus(message, kind) {
   el.className = 'status' + (kind ? ' ' + kind : '');
 }
 
-function switchTab(name) {
+function switchTab(name, focusPanel) {
   for (const btn of document.querySelectorAll('.tabs button')) {
     const selected = btn.dataset.tab === name;
     btn.classList.toggle('active', selected);
     btn.setAttribute('aria-selected', String(selected));
+    btn.setAttribute('tabindex', selected ? '0' : '-1');
   }
   for (const tab of document.querySelectorAll('.tab')) {
     tab.classList.toggle('active', tab.id === 'tab-' + name);
@@ -35,11 +36,33 @@ function switchTab(name) {
     renderDrillFocus();
     updateDueCount();
   }
+  if (focusPanel !== false) {
+    const panel = document.getElementById('tab-' + name);
+    const heading = panel && panel.querySelector('h2, h3');
+    if (heading) {
+      if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1');
+      heading.focus();
+    }
+  }
 }
 
 function wireEvents() {
-  for (const btn of document.querySelectorAll('.tabs button')) {
+  const tabButtons = [...document.querySelectorAll('.tabs button')];
+  for (const btn of tabButtons) {
     btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    btn.addEventListener('keydown', (event) => {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+      event.preventDefault();
+      const index = tabButtons.indexOf(btn);
+      let nextIndex;
+      if (event.key === 'Home') nextIndex = 0;
+      else if (event.key === 'End') nextIndex = tabButtons.length - 1;
+      else if (event.key === 'ArrowRight') nextIndex = (index + 1) % tabButtons.length;
+      else nextIndex = (index - 1 + tabButtons.length) % tabButtons.length;
+      const next = tabButtons[nextIndex];
+      switchTab(next.dataset.tab, false);
+      next.focus();
+    });
   }
 
   if (positionFilterSelect) {
@@ -68,8 +91,10 @@ function wireEvents() {
   document.getElementById('startDrillBtn').addEventListener('click', startQuestion);
   document.getElementById('completeNewSessionBtn').addEventListener('click', newSession);
   document.getElementById('nextBtn').addEventListener('click', startQuestion);
-  document.getElementById('emptyExactBtn').addEventListener('click', () => loadExactRanges(false));
+  document.getElementById('emptyExactBtn').addEventListener('click', () => loadExactRanges(true));
   document.getElementById('resetStatsBtn').addEventListener('click', resetProgress);
+  const clearFilterBtn = document.getElementById('clearFilterBtn');
+  if (clearFilterBtn) clearFilterBtn.addEventListener('click', clearPositionFilter);
   const importAddBtn = document.getElementById('importAddBtn');
   if (importAddBtn) importAddBtn.addEventListener('click', () => handleImport('add'));
   const importReplaceBtn = document.getElementById('importReplaceBtn');

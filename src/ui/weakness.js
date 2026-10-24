@@ -33,7 +33,7 @@ function weaknessCardHtml(group) {
     '<div class="weakness-meta">Recommended next step: train this range and review the missed hands.</div>' +
     wrongHand +
     '<div class="weakness-actions"><button class="btn primary" type="button" data-weakness-train="' +
-      escapeHtml(group.name) + '">Train this weakness</button></div>';
+      escapeHtml(group.name) + '" aria-label="Train ' + escapeHtml(group.name) + '">Train this weakness</button></div>';
 }
 
 function weaknessItemHtml(group) {
@@ -52,7 +52,7 @@ function weaknessItemHtml(group) {
     '<div class="weakness-metric"><b>' + group.attempts + '</b><span>Responses</span></div>' +
     '<div class="weakness-metric"><b>' + group.correct + '</b><span>Correct</span></div>' +
     '<div class="weakness-metric"><b>' + group.wrong + '</b><span>Incorrect</span></div>' +
-    '<button class="btn" type="button" data-weakness-train="' + escapeHtml(group.name) + '">Train</button>';
+    '<button class="btn" type="button" data-weakness-train="' + escapeHtml(group.name) + '" aria-label="Train ' + escapeHtml(group.name) + '">Train</button>';
 }
 
 function weaknessStateHtml(message) {

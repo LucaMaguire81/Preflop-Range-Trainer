@@ -36,13 +36,20 @@ function renderQuestion() {
     keySpan.textContent = String(key);
     btn.appendChild(keySpan);
     btn.appendChild(document.createTextNode(actionButtonLabel(category, sc)));
-    if (category === 'Call' && resolveScenarioMeta(sc).spot === 'rfi') {
-      btn.disabled = true;
-      btn.title = 'No bet to call in an RFI spot';
-    }
     btn.addEventListener('click', () => submitAnswer(category));
     actionsEl.appendChild(btn);
   });
+
+  const actionHint = document.getElementById('actionHint');
+  if (actionHint) {
+    if (resolveScenarioMeta(sc).spot === 'rfi') {
+      actionHint.hidden = false;
+      actionHint.textContent = 'Call is unavailable in RFI spots because there is no bet to call.';
+    } else {
+      actionHint.hidden = true;
+      actionHint.textContent = '';
+    }
+  }
 
   const feedback = document.getElementById('qFeedback');
   feedback.textContent = '';
@@ -53,6 +60,8 @@ function renderQuestion() {
 
   answered = false;
   lastKey = current.key;
+  const scenarioHeading = document.getElementById('qScenario');
+  if (scenarioHeading) scenarioHeading.focus();
 }
 
 function submitAnswer(chosenAction) {
@@ -76,7 +85,9 @@ function submitAnswer(chosenAction) {
   const correctLabel = correctActionLabel(sc, hand);
   const chosenLabel = actionButtonLabel(chosenCategory, sc);
   feedback.className = 'feedback ' + (isCorrect ? 'good' : 'bad');
-  feedback.innerHTML = escapeHtml(hand) + ': <b>' + escapeHtml(correctLabel) + '</b>';
+  feedback.textContent = isCorrect
+    ? 'Correct. You chose ' + chosenLabel + '.'
+    : 'Incorrect. You chose ' + chosenLabel + '. Correct: ' + correctLabel + '.';
 
   document.getElementById('nextBtn').disabled = false;
   document.getElementById('nextBtn').focus();
@@ -88,7 +99,25 @@ function submitAnswer(chosenAction) {
   }
 }
 
+function updateDrillEmptyActions() {
+  const exactBtn = document.getElementById('emptyExactBtn');
+  const clearFilterBtn = document.getElementById('clearFilterBtn');
+  const hasScenarios = Object.keys(state.scenarios).length > 0;
+  const filter = getPositionFilter();
+  const filterBlocks = hasScenarios && !drillFocus && filter !== 'all' && !getDrillScenarios().length;
+  if (exactBtn) exactBtn.hidden = hasScenarios;
+  if (clearFilterBtn) clearFilterBtn.hidden = !filterBlocks;
+}
+
+function clearPositionFilter() {
+  state.settings.positionFilter = 'all';
+  if (positionFilterSelect) positionFilterSelect.value = 'all';
+  saveScenariosState();
+  newSession();
+}
+
 function setDrillEmptyText() {
+  updateDrillEmptyActions();
   const emptyText = document.getElementById('drillEmptyText');
   if (!emptyText) return;
   if (drillFocus) {
@@ -124,6 +153,8 @@ function showSessionComplete() {
     const pct = total ? Math.round((session.correct / total) * 100) : 0;
     summary.textContent = session.correct + ' / ' + total + ' correct (' + pct + '%)';
   }
+  const heading = document.getElementById('sessionCompleteHeading');
+  if (heading) heading.focus();
   updateDueCount();
   updateStats();
   renderWeaknessHunter();
@@ -184,6 +215,7 @@ function showDrillStart() {
     const startBtn = document.getElementById('startDrillBtn');
     if (startBtn) startBtn.focus();
   }
+  updateDrillEmptyActions();
   updateDueCount();
   updateStats();
 }
