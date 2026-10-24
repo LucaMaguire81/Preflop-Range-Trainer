@@ -1,18 +1,14 @@
 'use strict';
 
 // Regression tests for the Preflop Range Trainer UI.
-// Run with: NODE_PATH=/path/to/node_modules node tests/regression.test.js
+// Run with: npm test
 // Requires jsdom (test-only; the app itself has no dependencies).
 
-const fs = require('fs');
-const path = require('path');
 const assert = require('assert');
 const { JSDOM } = require('jsdom');
+const { loadAppHtml } = require('./helpers/load-app');
 
-const htmlPath = path.join(__dirname, '..', 'index.html');
-let html = fs.readFileSync(htmlPath, 'utf8');
-// Drop the localhost auto-reload script so it does not keep timers alive.
-html = html.replace(/<script>\s*\(function \(\) \{[\s\S]*?<\/script>/, '');
+const html = loadAppHtml();
 
 const dom = new JSDOM(html, {
   url: 'http://localhost/',
