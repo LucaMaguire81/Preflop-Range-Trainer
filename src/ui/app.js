@@ -121,7 +121,8 @@ function wireEvents() {
     if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
     if (!document.getElementById('tab-drill').classList.contains('active')) return;
     if (!answered && current) {
-      if (/^[1-4]$/.test(event.key)) {
+      const keyNumber = Number(event.key);
+      if (/^[1-9]$/.test(event.key) && keyNumber <= ACTION_ORDER.length) {
         const button = document.querySelector('#qActions .action-btn[data-key="' + event.key + '"]');
         if (button) {
           event.preventDefault();

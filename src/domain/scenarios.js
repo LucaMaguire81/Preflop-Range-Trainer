@@ -113,7 +113,7 @@ function badgeLabel(action, sizing) {
   if (norm === 'call') return sizing.callLabel;
   if (norm === 'open' || norm === 'rfi') return sizing.openLabel;
   if (norm === 'raise') return sizing.raiseLabel;
-  if (norm === '5bet') return sizing.raiseLabel;
+  if (norm === '5bet') return sizing.allInLabel;
   if (norm === '3bet') return sizing.threeBetLabel;
   if (norm === '4bet') return sizing.fourBetLabel;
   if (norm === 'squeeze') return sizing.squeezeLabel;
@@ -136,11 +136,13 @@ function actionCategory(action) {
   const norm = normAction(action);
   if (norm === 'fold') return 'Fold';
   if (norm === 'call') return 'Call';
-  if (norm === 'allin' || norm === 'jam' || norm === 'shove') return 'All-in';
+  if (norm === 'allin' || norm === 'jam' || norm === 'shove' || norm === '5bet') return 'All-in';
   return 'Raise';
 }
 
 function getAvailableActions(sc) {
+  const spot = resolveScenarioMeta(sc).spot;
+  if (spot === 'vs_4bet') return ACTION_ORDER.filter(action => action !== 'Raise');
   return ACTION_ORDER.slice();
 }
 

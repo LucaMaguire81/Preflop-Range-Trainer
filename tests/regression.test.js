@@ -294,13 +294,6 @@ test('action button labels match feedback labels for every spot', () => {
     {
       name: 'BB vs UTG 4-Bet',
       text: '### BB vs UTG 4-Bet\nHero: BB\nSpot: vs_4bet\nOpener: UTG\nAggressor: UTG\nRaise: AA\nAll-in: JJ',
-      category: 'Raise',
-      hand: 'AA',
-      expected: '5-Bet All-in 100bb',
-    },
-    {
-      name: 'BB vs UTG 4-Bet',
-      text: '### BB vs UTG 4-Bet\nHero: BB\nSpot: vs_4bet\nOpener: UTG\nAggressor: UTG\nRaise: AA\nAll-in: JJ',
       category: 'All-in',
       hand: 'JJ',
       expected: 'All-in 100bb',
@@ -525,6 +518,109 @@ test('TXT export omits inferred Villain but keeps explicit Villain', () => {
     assert.strictEqual(item.hasVillain, false, item.name + ' should not export inferred Villain');
   }
   assert.strictEqual(result.explicitHasVillain, true);
+});
+
+test('vs_4bet exposes a single all-in action and evaluates it as correct', () => {
+  const result = page(`(() => {
+    const parsed = parseInput('### BB vs BTN 4-Bet\\nHero: BB\\nSpot: vs_4bet\\nOpener: BTN\\nAggressor: BTN\\nAll-in: AA\\nCall: KK');
+    state.scenarios = parsed.scenarios;
+    state.initialized = true;
+    state.settings.includeFold = true;
+    state.settings.positionFilter = 'all';
+    state.progress = {};
+    const sc = state.scenarios['BB vs BTN 4-Bet'];
+    current = { sc, hand: 'AA', key: sc.name + '::AA' };
+    answered = false;
+    renderQuestion();
+    const buttons = [...document.querySelectorAll('#qActions .action-btn')];
+    const labels = buttons.map(btn => ({ action: btn.dataset.action, label: btn.textContent }));
+    const allIn = buttons.find(btn => btn.dataset.action === 'All-in');
+    if (allIn) allIn.click();
+    return {
+      labels,
+      nextDisabled: document.getElementById('nextBtn').disabled,
+      feedbackClass: document.getElementById('qFeedback').className,
+      feedback: document.getElementById('qFeedback').textContent,
+    };
+  })()`);
+  assert.ok(!result.labels.some(item => item.action === 'Raise'), 'vs_4bet must not expose Raise');
+  assert.ok(result.labels.some(item => item.action === 'All-in' && item.label.includes('All-in')));
+  assert.strictEqual(result.nextDisabled, false);
+  assert.ok(result.feedbackClass.includes('good'), result.feedback);
+});
+
+test('CSV with too many columns reports 3 or 4 columns', () => {
+  const message = page(`(() => {
+    try { parseInput('scenario,action,range,description,extra\\nA,Raise,AA,x,y'); }
+    catch (error) { return error.message; }
+    return '';
+  })()`);
+  assert.ok(message.includes('expected 3 or 4 CSV columns'), message);
+});
+
+test('parseInput strips a UTF-8 BOM in block and CSV input', () => {
+  const result = page(`(() => {
+    const bom = String.fromCharCode(0xFEFF);
+    const block = parseInput(bom + '### Test\\nRaise: AA');
+    const csv = parseInput(bom + 'scenario,action,range\\nTest,Raise,AA');
+    return { block: Object.keys(block.scenarios), csv: Object.keys(csv.scenarios) };
+  })()`);
+  assert.deepStrictEqual(result.block, ['Test']);
+  assert.deepStrictEqual(result.csv, ['Test']);
+});
+
+test('reserved scenario names are rejected by parser and store', () => {
+  const result = page(`(() => {
+    const parserErrors = [];
+    for (const name of ['__proto__', 'constructor', 'prototype']) {
+      try { parseInput('### ' + name + '\\nRaise: AA'); }
+      catch (error) { parserErrors.push(error.message); }
+    }
+    let storeError = '';
+    try {
+      const raw = JSON.parse('{"scenarios":{"__proto__":{"name":"__proto__","actions":[{"display":"Raise","norm":"raise","hands":["AA"]}]}}}');
+      normalizeLoadedState(raw);
+    } catch (error) { storeError = error.message; }
+    return { parserErrors, storeError };
+  })()`);
+  assert.strictEqual(result.parserErrors.length, 3);
+  for (const message of result.parserErrors) assert.ok(message.toLowerCase().includes('reserved'), message);
+  assert.ok(result.storeError.toLowerCase().includes('reserved'), result.storeError);
+});
+
+test('an empty ### header is an error', () => {
+  const message = page(`(() => {
+    try { parseInput('### \\nRaise: AA'); }
+    catch (error) { return error.message; }
+    return '';
+  })()`);
+  assert.ok(message.toLowerCase().includes('empty'), message);
+});
+
+test('the exact ranges parse to 59 scenarios', () => {
+  const count = page(`Object.keys(parseInput(EXACT_RANGES_TEXT).scenarios).length`);
+  assert.strictEqual(count, 59);
+});
+
+test('keyboard shortcut limit follows ACTION_ORDER length', () => {
+  resetApp();
+  const result = page(`(() => {
+    const original = ACTION_ORDER.slice();
+    ACTION_ORDER.push('Test action');
+    const btn = document.createElement('button');
+    btn.className = 'action-btn';
+    btn.dataset.action = 'Test action';
+    btn.dataset.key = '5';
+    let clicked = false;
+    btn.addEventListener('click', () => { clicked = true; });
+    document.getElementById('qActions').appendChild(btn);
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '5', bubbles: true }));
+    ACTION_ORDER.length = 0;
+    ACTION_ORDER.push(...original);
+    btn.remove();
+    return { clicked };
+  })()`);
+  assert.strictEqual(result.clicked, true);
 });
 
 let failed = 0;

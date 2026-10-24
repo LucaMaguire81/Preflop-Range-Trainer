@@ -66,6 +66,7 @@ function normalizeLoadedState(data) {
     if (!isPlainObject(sc)) continue;
     const name = typeof sc.name === 'string' && sc.name ? sc.name : key;
     if (!name) continue;
+    if (isReservedScenarioName(name)) throw new Error(`Scenario name "${name}" is reserved.`);
     sc.name = name;
     sc.description = typeof sc.description === 'string' ? sc.description : '';
     const actions = [];

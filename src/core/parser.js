@@ -258,6 +258,7 @@ function parseBlock(text) {
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].trim();
     if (!line) continue;
+    if (/^###\s*$/.test(line)) throw new Error(`Line ${i + 1}: scenario name is empty`);
 
     let m = /^###\s+(.+)$/.exec(line);
     if (m) {
@@ -362,7 +363,7 @@ function parseCSV(text) {
       range = fields[2];
       description = fields[3];
     } else {
-      throw new Error(`Line ${i + 1}: expected 2 to 4 CSV columns, got ${fields.length}. Quote ranges that contain commas.`);
+      throw new Error(`Line ${i + 1}: expected 3 or 4 CSV columns, got ${fields.length}. Quote ranges that contain commas.`);
     }
     if (!scenario || !action || !range) throw new Error(`Line ${i + 1}: scenario, action, and range are required.`);
     rows.push({ scenario, action, range, description });
@@ -370,11 +371,16 @@ function parseCSV(text) {
   return rows;
 }
 
+function isReservedScenarioName(name) {
+  return name === '__proto__' || name === 'constructor' || name === 'prototype';
+}
+
 function buildScenarios(rows) {
   const raw = new Map();
   for (const row of rows) {
     const name = String(row.scenario).trim();
     if (!name) throw new Error('Scenario name cannot be empty.');
+    if (isReservedScenarioName(name)) throw new Error(`Scenario name "${name}" is reserved.`);
     const mixSpecs = Array.isArray(row.mixActions) ? row.mixActions : null;
     const action = mixSpecs ? null : String(row.action).trim();
     const norm = mixSpecs ? null : normAction(action);
@@ -481,7 +487,7 @@ function buildScenarios(rows) {
 }
 
 function parseInput(text) {
-  const cleaned = String(text).replace(/\r\n?/g, '\n');
+  const cleaned = String(text).replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
   const lines = cleaned.split('\n');
   const first = lines.find(l => l.trim());
   if (!first) throw new Error('No range data found.');
