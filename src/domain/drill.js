@@ -25,23 +25,40 @@ function actionHandsInScenario(sc, actionNorm) {
   return hands;
 }
 
-function findScenarioByMeta(predicate) {
+let scenarioIndexCache = null;
+let poolCache = null;
+
+function invalidateDrillCaches() {
+  scenarioIndexCache = null;
+  poolCache = null;
+}
+
+function getScenarioIndex() {
+  if (scenarioIndexCache && scenarioIndexCache.ref === state.scenarios) return scenarioIndexCache;
+  const bySpotHero = new Map();
+  const bySpotHeroOpener = new Map();
   for (const sc of Object.values(state.scenarios)) {
     const meta = resolveScenarioMeta(sc);
-    if (predicate(sc, meta)) return sc;
+    if (!meta.spot || !meta.hero) continue;
+    const heroKey = meta.spot + '|' + meta.hero;
+    if (!bySpotHero.has(heroKey)) bySpotHero.set(heroKey, sc);
+    for (const opponent of [meta.opener, meta.aggressor, meta.villain]) {
+      if (!opponent) continue;
+      const opponentKey = meta.spot + '|' + meta.hero + '|' + opponent;
+      if (!bySpotHeroOpener.has(opponentKey)) bySpotHeroOpener.set(opponentKey, sc);
+    }
   }
-  return null;
+  scenarioIndexCache = { ref: state.scenarios, bySpotHero, bySpotHeroOpener };
+  return scenarioIndexCache;
 }
 
 function openingRangeForHero(hero) {
-  const rfi = findScenarioByMeta((sc, meta) => meta.spot === 'rfi' && meta.hero === hero);
+  const rfi = getScenarioIndex().bySpotHero.get('rfi|' + hero);
   return rfi ? new Set(rfi.inRange) : null;
 }
 
 function threeBetRangeFor(hero, opener) {
-  const source = findScenarioByMeta((sc, meta) =>
-    meta.spot === 'vs_rfi' && meta.hero === hero &&
-    (meta.opener === opener || meta.aggressor === opener));
+  const source = getScenarioIndex().bySpotHeroOpener.get('vs_rfi|' + hero + '|' + opener);
   if (!source) return null;
   let hands = actionHandsInScenario(source, '3bet');
   if (!hands.size) {
@@ -66,20 +83,37 @@ function priorRangeForScenario(sc) {
 }
 
 function getPool() {
+  const includeFold = !!state.settings.includeFold;
+  const filter = getPositionFilter();
+  const focusKey = drillFocus
+    ? drillFocus.scenarioName + '|' + (drillFocus.hands || []).join(',')
+    : '';
+  if (poolCache &&
+      poolCache.ref === state.scenarios &&
+      poolCache.includeFold === includeFold &&
+      poolCache.filter === filter &&
+      poolCache.focusKey === focusKey) {
+    return poolCache.pool;
+  }
+
   const pool = [];
   const scs = getDrillScenarios();
-  const includeFold = !!state.settings.includeFold;
+  const focusHands = drillFocus && Array.isArray(drillFocus.hands) && drillFocus.hands.length
+    ? new Set(drillFocus.hands)
+    : null;
   for (const sc of scs) {
     const available = new Set(getAvailableActions(sc));
     const priorHands = priorRangeForScenario(sc);
     const hands = includeFold ? ALL_HANDS : sc.inRange;
     for (const hand of hands) {
+      if (focusHands && !focusHands.has(hand)) continue;
       if (priorHands && !priorHands.has(hand)) continue;
       const category = actionCategory(sc.handAction[hand] || 'Fold');
       if (!available.has(category)) continue;
       pool.push({ sc, hand, key: sc.name + '::' + hand });
     }
   }
+  poolCache = { ref: state.scenarios, includeFold, filter, focusKey, pool };
   return pool;
 }
 

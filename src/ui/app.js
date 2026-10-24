@@ -1,14 +1,36 @@
 'use strict';
 
+const dirtyTabs = { drill: true, stats: true, weakness: true, ranges: true, import: true };
+
+function markTabDirty(...names) {
+  for (const name of names) dirtyTabs[name] = true;
+}
+
+function renderTab(name) {
+  if (name === 'ranges') renderRanges();
+  else if (name === 'stats') renderCumulativeStats();
+  else if (name === 'weakness') renderWeaknessHunter();
+  else if (name === 'import') renderBuilderGrid();
+  else if (name === 'drill') {
+    renderDrillFocus();
+    updateDueCount();
+  }
+  dirtyTabs[name] = false;
+}
+
+function renderActiveTab() {
+  const active = document.querySelector('.tab.active');
+  if (active) renderTab(active.id.slice(4));
+}
+
 function refreshAll() {
   populateSelect(rangeScenarioSelect);
   includeFoldCheckbox.checked = !!state.settings.includeFold;
   if (positionFilterSelect) positionFilterSelect.value = getPositionFilter();
   if (sessionSizeSelect) sessionSizeSelect.value = String(state.settings.sessionSize);
   renderDrillFocus();
-  renderRanges();
-  renderCumulativeStats();
-  renderWeaknessHunter();
+  markTabDirty('drill', 'stats', 'weakness', 'ranges', 'import');
+  renderActiveTab();
 }
 
 function setStatus(message, kind) {
@@ -28,14 +50,7 @@ function switchTab(name, focusPanel) {
   for (const tab of document.querySelectorAll('.tab')) {
     tab.classList.toggle('active', tab.id === 'tab-' + name);
   }
-  if (name === 'ranges') renderRanges();
-  if (name === 'stats') renderCumulativeStats();
-  if (name === 'weakness') renderWeaknessHunter();
-  if (name === 'import') renderBuilderGrid();
-  if (name === 'drill') {
-    renderDrillFocus();
-    updateDueCount();
-  }
+  renderTab(name);
   if (focusPanel !== false) {
     const panel = document.getElementById('tab-' + name);
     const heading = panel && panel.querySelector('h2, h3');
@@ -124,7 +139,7 @@ function wireEvents() {
     weaknessTab.addEventListener('click', (event) => {
       const trainBtn = event.target.closest('[data-weakness-train]');
       if (trainBtn) {
-        startFocusedDrill(trainBtn.dataset.weaknessTrain);
+        startFocusedDrill(trainBtn.dataset.weaknessTrain, trainBtn.dataset.weaknessHand ? [trainBtn.dataset.weaknessHand] : null);
         return;
       }
       if (event.target.closest('[data-weakness-start-drill]')) startNormalDrill();
@@ -155,6 +170,14 @@ function wireEvents() {
       }
     }
   });
+}
+
+function loadDevAutoreload() {
+  if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return;
+  if (new URLSearchParams(location.search).get('dev') !== '1') return;
+  const script = document.createElement('script');
+  script.src = 'src/dev/autoreload.js';
+  document.body.appendChild(script);
 }
 
 function init() {
@@ -230,6 +253,7 @@ function init() {
   }
 
   pruneProgress();
+  invalidateScenarioCaches();
   if (legacyMigrationPending) {
     shouldSaveScenarios = true;
     shouldSaveProgress = true;
@@ -247,6 +271,7 @@ function init() {
   refreshAll();
   renderBuilderGrid();
   newSession();
+  loadDevAutoreload();
 }
 
 init();

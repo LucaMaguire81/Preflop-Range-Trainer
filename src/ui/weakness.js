@@ -7,6 +7,8 @@ function weaknessPriorityBadge(priority) {
 
 function weaknessCardHtml(group) {
   const badge = weaknessPriorityBadge(group.priority);
+  const trainHand = group.worstHand && group.worstHand.wrong > 0 ? group.worstHand.hand : '';
+  const trainHandAttr = trainHand ? ' data-weakness-hand="' + escapeHtml(trainHand) + '"' : '';
   const wrongHand = group.worstHand && group.worstHand.wrong > 0
     ? '<div class="weakness-meta">Most missed hand: <b>' + escapeHtml(group.worstHand.hand) + '</b> (' +
       group.worstHand.wrong + ' incorrect in ' + group.worstHand.attempts + ' responses).</div>'
@@ -33,11 +35,13 @@ function weaknessCardHtml(group) {
     '<div class="weakness-meta">Recommended next step: train this range and review the missed hands.</div>' +
     wrongHand +
     '<div class="weakness-actions"><button class="btn primary" type="button" data-weakness-train="' +
-      escapeHtml(group.name) + '" aria-label="Train ' + escapeHtml(group.name) + '">Train this weakness</button></div>';
+      escapeHtml(group.name) + '"' + trainHandAttr + ' aria-label="Train ' + escapeHtml(group.name) + '">Train this weakness</button></div>';
 }
 
 function weaknessItemHtml(group) {
   const badge = weaknessPriorityBadge(group.priority);
+  const trainHand = group.worstHand && group.worstHand.wrong > 0 ? group.worstHand.hand : '';
+  const trainHandAttr = trainHand ? ' data-weakness-hand="' + escapeHtml(trainHand) + '"' : '';
   const opponent = group.opponent ? ' · vs ' + escapeHtml(group.opponent) : '';
   const worstHand = group.worstHand && group.worstHand.wrong > 0
     ? '<div class="weakness-meta">Most missed: <b>' + escapeHtml(group.worstHand.hand) + '</b></div>'
@@ -52,7 +56,7 @@ function weaknessItemHtml(group) {
     '<div class="weakness-metric"><b>' + group.attempts + '</b><span>Responses</span></div>' +
     '<div class="weakness-metric"><b>' + group.correct + '</b><span>Correct</span></div>' +
     '<div class="weakness-metric"><b>' + group.wrong + '</b><span>Incorrect</span></div>' +
-    '<button class="btn" type="button" data-weakness-train="' + escapeHtml(group.name) + '" aria-label="Train ' + escapeHtml(group.name) + '">Train</button>';
+    '<button class="btn" type="button" data-weakness-train="' + escapeHtml(group.name) + '"' + trainHandAttr + ' aria-label="Train ' + escapeHtml(group.name) + '">Train</button>';
 }
 
 function weaknessStateHtml(message) {

@@ -1257,6 +1257,116 @@ test('CSS includes reduced motion, mobile and contrast safeguards', () => {
   assert.ok(css.includes('paint-order: stroke fill'), 'mixed cell contrast');
 });
 
+test('resolveScenarioMeta is memoized per scenario', () => {
+  resetApp();
+  const same = page(`(() => {
+    const sc = state.scenarios['UTG RFI'];
+    return resolveScenarioMeta(sc) === resolveScenarioMeta(sc);
+  })()`);
+  assert.strictEqual(same, true);
+});
+
+test('drill pool is cached and invalidated when scenarios change', () => {
+  resetApp();
+  const result = page(`(() => {
+    const first = getPool();
+    const second = getPool();
+    state.scenarios = parseInput('### New RFI\\nHero: UTG\\nSpot: rfi\\nRaise: AA').scenarios;
+    const third = getPool();
+    return {
+      same: first === second,
+      changed: third !== second,
+      names: [...new Set(third.map(item => item.sc.name))],
+    };
+  })()`);
+  assert.strictEqual(result.same, true);
+  assert.strictEqual(result.changed, true);
+  assert.deepStrictEqual(result.names, ['New RFI']);
+});
+
+test('answering does not render hidden stats tabs', () => {
+  resetApp();
+  const result = page(`(() => {
+    let statsCalls = 0;
+    let weaknessCalls = 0;
+    const originalStats = renderCumulativeStats;
+    const originalWeakness = renderWeaknessHunter;
+    renderCumulativeStats = () => { statsCalls++; };
+    renderWeaknessHunter = () => { weaknessCalls++; };
+    document.querySelector('#qActions .action-btn').click();
+    const afterAnswer = { statsCalls, weaknessCalls };
+    switchTab('stats');
+    const afterStatsTab = { statsCalls, weaknessCalls };
+    renderCumulativeStats = originalStats;
+    renderWeaknessHunter = originalWeakness;
+    return { afterAnswer, afterStatsTab };
+  })()`);
+  assert.strictEqual(result.afterAnswer.statsCalls, 0);
+  assert.strictEqual(result.afterAnswer.weaknessCalls, 0);
+  assert.strictEqual(result.afterStatsTab.statsCalls, 1);
+});
+
+test('stats and weakness use the same seen policy', () => {
+  resetApp();
+  const result = page(`(() => {
+    state.scenarios = parseInput('### Seen RFI\\nHero: UTG\\nSpot: rfi\\nRaise: AA').scenarios;
+    state.progress = { 'Seen RFI::AA': { box: 1, seen: 10, correct: 2, wrong: 1, last: 1, due: 0 } };
+    const stats = computeCumulativeStats();
+    const weakness = collectWeaknessStats();
+    return { statsSeen: stats.totals.seen, weaknessAttempts: weakness.totals.attempts };
+  })()`);
+  assert.strictEqual(result.statsSeen, 10);
+  assert.strictEqual(result.weaknessAttempts, 10);
+});
+
+test('parser and store share scenario normalization', () => {
+  const result = page(`(() => {
+    const sc = parseInput('### Shared\\nHero: UTG\\nSpot: rfi\\nRaise: AA\\nMix Call 50 / Fold 50: KK').scenarios.Shared;
+    const rebuilt = buildScenarioRecord(sc.name, sc.description, sc.meta, sc.actions, sc.mix);
+    return { same: JSON.stringify(sc) === JSON.stringify(rebuilt) };
+  })()`);
+  assert.strictEqual(result.same, true);
+});
+
+test('index loads store before domain consumers and leaves autoreload out by default', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const order = [...html.matchAll(/<script src="([^"]+)"/g)].map(match => match[1]);
+  assert.ok(order.indexOf('src/core/parser.js') < order.indexOf('src/state/store.js'));
+  assert.ok(order.indexOf('src/state/store.js') < order.indexOf('src/domain/stats.js'));
+  assert.ok(order.indexOf('src/state/store.js') < order.indexOf('src/domain/weakness.js'));
+  assert.ok(order.indexOf('src/state/store.js') < order.indexOf('src/domain/drill.js'));
+  assert.ok(order.indexOf('src/domain/scenarios.js') < order.indexOf('src/domain/weakness.js'));
+  assert.ok(!order.includes('src/dev/autoreload.js'));
+  const app = fs.readFileSync(path.join(__dirname, '..', 'src', 'ui', 'app.js'), 'utf8');
+  assert.ok(app.includes("get('dev')") && app.includes("'1'"));
+});
+
+test('weakness training can focus the worst hand', () => {
+  resetApp();
+  const result = page(`(() => {
+    state.scenarios = parseInput(EXACT_RANGES_TEXT).scenarios;
+    state.initialized = true;
+    state.settings.includeFold = true;
+    state.settings.positionFilter = 'all';
+    state.progress = {};
+    for (const hand of ['AA', 'KK', 'QQ', 'JJ', 'TT']) {
+      state.progress['UTG RFI::' + hand] = { box: 0, seen: 4, correct: 2, wrong: 2, last: 1, due: 0 };
+    }
+    renderWeaknessHunter();
+    const btn = document.querySelector('[data-weakness-train="UTG RFI"]');
+    const hand = btn && btn.getAttribute('data-weakness-hand');
+    if (btn) btn.click();
+    return {
+      hand,
+      focusHands: drillFocus && drillFocus.hands,
+      queueMatches: !!hand && sessionQueue.every(item => item.hand === hand),
+    };
+  })()`);
+  assert.ok(result.hand && ['AA', 'KK', 'QQ', 'JJ', 'TT'].includes(result.hand), result.hand);
+  assert.deepStrictEqual(result.focusHands, [result.hand]);
+  assert.strictEqual(result.queueMatches, true);
+});
+
 let failed = 0;
 for (const { name, fn } of tests) {
   try {

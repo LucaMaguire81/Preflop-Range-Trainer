@@ -15,6 +15,7 @@ function loadExactRanges(confirmReplace) {
   state.scenarios = parsed.scenarios;
   state.rangeSet = EXACT_RANGE_SET;
   state.initialized = true;
+  invalidateScenarioCaches();
   pruneProgress();
   clearBuilderGrid();
   saveState();
@@ -70,6 +71,7 @@ function handleImport(mode) {
 
   state.rangeSet = 'custom';
   state.initialized = true;
+  invalidateScenarioCaches();
   pruneProgress();
   clearBuilderGrid();
   saveState();
@@ -83,8 +85,8 @@ function resetProgress() {
   state.progress = {};
   saveProgressNow();
   newSession();
-  renderCumulativeStats();
-  renderWeaknessHunter();
+  markTabDirty('stats', 'weakness');
+  renderActiveTab();
   setStatus('Learning progress and stats reset.', 'good');
 }
 
@@ -94,6 +96,7 @@ function clearEverything() {
   next.initialized = true;
   next.rangeSet = 'empty';
   state = next;
+  invalidateScenarioCaches();
   if (importText) importText.value = '';
   clearBuilderGrid();
   saveState();

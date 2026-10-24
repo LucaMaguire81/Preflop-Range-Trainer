@@ -39,22 +39,11 @@ function collectWeaknessStats() {
   let totalCorrect = 0;
   let totalWrong = 0;
 
-  for (const [key, progress] of Object.entries(state.progress || {})) {
-    if (!isPlainObject(progress)) continue;
-    const separator = key.lastIndexOf('::');
-    if (separator <= 0) continue;
-    const scenarioName = key.slice(0, separator);
-    const hand = key.slice(separator + 2);
-    if (!ALL_HAND_SET.has(hand)) continue;
-    const sc = state.scenarios[scenarioName];
-    if (!sc) continue;
+  iterateProgress(({ scenarioName, hand, sc, correct, wrong, seen }) => {
     const meta = resolveScenarioMeta(sc);
-    if (!meta.hero) continue;
-
-    const correct = Number.isFinite(progress.correct) ? Math.max(0, progress.correct) : 0;
-    const wrong = Number.isFinite(progress.wrong) ? Math.max(0, progress.wrong) : 0;
-    const attempts = correct + wrong;
-    if (!attempts) continue;
+    if (!meta.hero) return;
+    const attempts = seen;
+    if (!attempts) return;
 
     if (!byScenario.has(scenarioName)) {
       const spot = scenarioSpotGroup(sc);
@@ -89,7 +78,7 @@ function collectWeaknessStats() {
     totalAttempts += attempts;
     totalCorrect += correct;
     totalWrong += wrong;
-  }
+  });
 
   const groups = [];
   for (const group of byScenario.values()) {

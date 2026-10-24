@@ -1,44 +1,7 @@
 'use strict';
 
 function rebuildScenario(name, description, meta, actions) {
-  const handAction = {};
-  for (const hand of ALL_HANDS) handAction[hand] = 'Fold';
-  const inRange = new Set();
-  const outActions = [];
-  const seen = new Set();
-  for (const action of actions) {
-    const display = String(action.display || '').trim();
-    const norm = normAction(display);
-    if (!display || !norm || norm === 'fold' || seen.has(norm)) continue;
-    const hands = [];
-    for (const hand of action.hands || []) {
-      if (!ALL_HAND_SET.has(hand) || inRange.has(hand)) continue;
-      hands.push(hand);
-      inRange.add(hand);
-      handAction[hand] = display;
-    }
-    if (!hands.length) continue;
-    seen.add(norm);
-    outActions.push({ norm, display, hands: hands.sort((a, b) => HAND_ORDER.get(a) - HAND_ORDER.get(b)) });
-  }
-  if (!outActions.length) return null;
-  const drillActions = outActions.map(action => action.display);
-  drillActions.push('Fold');
-  const normalizedMeta = {};
-  for (const key of META_KEYS) {
-    if (!meta || meta[key] == null || meta[key] === '') continue;
-    const normalized = key === 'spot' ? normalizeSpotValue(meta[key]) : normalizePositionValue(meta[key]);
-    if (normalized) normalizedMeta[key] = normalized;
-  }
-  return {
-    name,
-    description: description || '',
-    meta: normalizedMeta,
-    actions: outActions,
-    handAction,
-    inRange: [...inRange],
-    drillActions,
-  };
+  return buildScenarioRecord(name, description, meta, actions, null);
 }
 
 function builderActionForHand(hand) {
@@ -270,6 +233,7 @@ function saveBuiltScenario() {
     return;
   }
   state.scenarios[name] = rebuilt;
+  invalidateScenarioCaches();
   state.initialized = true;
   state.rangeSet = 'custom';
   pruneProgress();

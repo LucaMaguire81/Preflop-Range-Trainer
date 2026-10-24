@@ -269,7 +269,11 @@ function inferScenarioMeta(name) {
   return out;
 }
 
+let scenarioMetaCache = new WeakMap();
+
 function resolveScenarioMeta(sc) {
+  const cacheable = sc && typeof sc === 'object';
+  if (cacheable && scenarioMetaCache.has(sc)) return scenarioMetaCache.get(sc);
   const meta = isPlainObject(sc && sc.meta) ? sc.meta : {};
   const inferred = inferScenarioMeta(sc && sc.name);
   const out = {};
@@ -303,7 +307,14 @@ function resolveScenarioMeta(sc) {
   const warnings = [];
   if (!out.hero) warnings.push('Hero position could not be determined.');
   if (!out.spot) warnings.push('Spot could not be determined.');
-  return { ...out, warnings };
+  const result = { ...out, warnings };
+  if (cacheable) scenarioMetaCache.set(sc, result);
+  return result;
+}
+
+function invalidateScenarioCaches() {
+  scenarioMetaCache = new WeakMap();
+  if (typeof invalidateDrillCaches === 'function') invalidateDrillCaches();
 }
 function scenarioHero(sc) {
   return resolveScenarioMeta(sc).hero || null;

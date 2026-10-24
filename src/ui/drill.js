@@ -93,10 +93,7 @@ function submitAnswer(chosenAction) {
   document.getElementById('nextBtn').focus();
   updateStats();
   updateDueCount();
-  renderCumulativeStats();
-  if (document.getElementById('tab-weakness') && document.getElementById('tab-weakness').classList.contains('active')) {
-    renderWeaknessHunter();
-  }
+  markTabDirty('stats', 'weakness');
 }
 
 function updateDrillEmptyActions() {
@@ -157,7 +154,7 @@ function showSessionComplete() {
   if (heading) heading.focus();
   updateDueCount();
   updateStats();
-  renderWeaknessHunter();
+  markTabDirty('stats', 'weakness');
 }
 
 function startQuestion() {
@@ -225,7 +222,11 @@ function renderDrillFocus() {
   const label = document.getElementById('drillFocusLabel');
   if (drillFocus && !state.scenarios[drillFocus.scenarioName]) drillFocus = null;
   if (bar) bar.hidden = !drillFocus;
-  if (label) label.textContent = drillFocus ? drillFocus.scenarioName : '';
+  if (label) {
+    label.textContent = drillFocus
+      ? drillFocus.scenarioName + (drillFocus.hands && drillFocus.hands.length ? ' · ' + drillFocus.hands.join(', ') : '')
+      : '';
+  }
   if (positionFilterSelect) {
     positionFilterSelect.disabled = !!drillFocus;
     positionFilterSelect.title = drillFocus ? 'Position filter is paused while a weakness focus is active.' : '';
@@ -257,9 +258,12 @@ function startNormalDrill() {
   startQuestion();
 }
 
-function startFocusedDrill(scenarioName) {
+function startFocusedDrill(scenarioName, hands) {
   if (!state.scenarios[scenarioName]) return;
-  drillFocus = { scenarioName };
+  drillFocus = {
+    scenarioName,
+    hands: Array.isArray(hands) && hands.length ? hands.slice() : null,
+  };
   resetSessionState();
   renderDrillFocus();
   switchTab('drill');

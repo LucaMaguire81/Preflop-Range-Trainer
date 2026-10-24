@@ -375,6 +375,78 @@ function isReservedScenarioName(name) {
   return name === '__proto__' || name === 'constructor' || name === 'prototype';
 }
 
+function buildScenarioRecord(name, description, meta, rawActions, rawMix) {
+  const actions = [];
+  const actionByNorm = new Map();
+  const inRange = new Set();
+  const handAction = {};
+  for (const hand of ALL_HANDS) handAction[hand] = 'Fold';
+
+  for (const action of rawActions || []) {
+    const display = String(action.display || '').trim();
+    const norm = action.norm || normAction(display);
+    if (!display || !norm || norm === 'fold') continue;
+    let entry = actionByNorm.get(norm);
+    if (!entry) {
+      entry = { norm, display, hands: [] };
+      actionByNorm.set(norm, entry);
+      actions.push(entry);
+    }
+    for (const hand of action.hands || []) {
+      if (!ALL_HAND_SET.has(hand) || inRange.has(hand)) continue;
+      entry.hands.push(hand);
+      inRange.add(hand);
+      handAction[hand] = entry.display;
+    }
+  }
+
+  const mix = {};
+  const usedInMix = new Set();
+  for (const [hand, parts] of Object.entries(rawMix || {})) {
+    if (!ALL_HAND_SET.has(hand) || inRange.has(hand) || !Array.isArray(parts)) continue;
+    const normalized = [];
+    for (const part of parts) {
+      const display = String(part.display || '').trim();
+      const norm = part.norm || normAction(display);
+      const weight = Number(part.weight);
+      if (!display || !norm || !Number.isFinite(weight) || weight <= 0) continue;
+      normalized.push({ display, norm, weight });
+    }
+    if (normalized.length < 2) continue;
+    const nonFold = normalized.filter(part => part.norm !== 'fold').sort((a, b) => b.weight - a.weight);
+    for (const part of nonFold) {
+      usedInMix.add(part.norm);
+      if (!actionByNorm.has(part.norm)) {
+        const entry = { norm: part.norm, display: part.display, hands: [] };
+        actionByNorm.set(part.norm, entry);
+        actions.push(entry);
+      }
+    }
+    mix[hand] = normalized;
+    if (nonFold.length) {
+      inRange.add(hand);
+      handAction[hand] = nonFold[0].display;
+    }
+  }
+
+  const keptActions = actions.filter(entry => entry.hands.length || usedInMix.has(entry.norm));
+  if (!keptActions.length) return null;
+  for (const entry of keptActions) entry.hands.sort((a, b) => HAND_ORDER.get(a) - HAND_ORDER.get(b));
+  const drillActions = keptActions.map(entry => entry.display);
+  drillActions.push('Fold');
+  const out = {
+    name,
+    description: description || '',
+    meta: { ...(meta || {}) },
+    actions: keptActions,
+    handAction,
+    inRange: [...inRange],
+    drillActions,
+  };
+  if (Object.keys(mix).length) out.mix = mix;
+  return out;
+}
+
 function buildScenarios(rows) {
   const raw = new Map();
   for (const row of rows) {
@@ -444,41 +516,15 @@ function buildScenarios(rows) {
     const actions = [];
     for (const [norm, entry] of sc.actionMap) {
       if (norm === 'fold') continue;
-      actions.push({ norm, display: entry.display, hands: [...entry.hands].sort((a, b) => HAND_ORDER.get(a) - HAND_ORDER.get(b)) });
+      actions.push({ norm, display: entry.display, hands: [...entry.hands] });
     }
     if (!actions.length) throw new Error(`Scenario "${sc.name}" has no non-fold actions.`);
-
-    const inRange = new Set();
-    for (const a of actions) for (const h of a.hands) inRange.add(h);
-
-    const handAction = {};
-    for (const h of ALL_HANDS) handAction[h] = 'Fold';
-    for (const a of actions) for (const h of a.hands) handAction[h] = a.display;
-
     const mix = {};
     for (const [hand, parts] of sc.mixMap) {
-      const normalized = parts.map(part => ({ display: part.display, norm: normAction(part.display), weight: part.weight }));
-      const nonFold = normalized.filter(part => part.norm !== 'fold').sort((a, b) => b.weight - a.weight);
-      if (nonFold.length) {
-        handAction[hand] = nonFold[0].display;
-        inRange.add(hand);
-      }
-      mix[hand] = normalized;
+      mix[hand] = parts.map(part => ({ display: part.display, norm: normAction(part.display), weight: part.weight }));
     }
-
-    const drillActions = actions.map(a => a.display);
-    if (!drillActions.some(a => normAction(a) === 'fold')) drillActions.push('Fold');
-
-    const out = {
-      name: sc.name,
-      description: sc.description || '',
-      meta: { ...sc.meta },
-      actions: actions.map(a => ({ norm: a.norm, display: a.display, hands: a.hands })),
-      handAction,
-      inRange: [...inRange],
-      drillActions,
-    };
-    if (Object.keys(mix).length) out.mix = mix;
+    const out = buildScenarioRecord(sc.name, sc.description, sc.meta, actions, mix);
+    if (!out) throw new Error(`Scenario "${sc.name}" has no non-fold actions.`);
     scenarios[sc.name] = out;
   }
 
