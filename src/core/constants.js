@@ -2,9 +2,36 @@
 
 const POSITIONS = ['UTG', 'MP', 'CO', 'BTN', 'SB', 'BB'];
 const PLAYER_NAMES = [
-  'Alex', 'Ana', 'André', 'Beatriz', 'Bruno', 'Carla', 'Carlos', 'Catarina', 'Daniel', 'David',
-  'Diogo', 'Eduardo', 'Fábio', 'Filipa', 'Gabriel', 'Gonçalo', 'Hugo', 'Inês', 'Igor', 'Joana',
-  'João', 'Leonardo', 'Mariana', 'Marta', 'Miguel', 'Nuno', 'Pedro', 'Rafael', 'Sofia', 'Tiago',
+  'Alex',
+  'Ana',
+  'André',
+  'Beatriz',
+  'Bruno',
+  'Carla',
+  'Carlos',
+  'Catarina',
+  'Daniel',
+  'David',
+  'Diogo',
+  'Eduardo',
+  'Fábio',
+  'Filipa',
+  'Gabriel',
+  'Gonçalo',
+  'Hugo',
+  'Inês',
+  'Igor',
+  'Joana',
+  'João',
+  'Leonardo',
+  'Mariana',
+  'Marta',
+  'Miguel',
+  'Nuno',
+  'Pedro',
+  'Rafael',
+  'Sofia',
+  'Tiago',
 ];
 const STORAGE_KEY = 'preflopRangeTrainer.v1';
 const SCENARIOS_KEY = 'preflopRangeTrainer.scenarios.v1';
@@ -34,6 +61,14 @@ const COMMON_COLORS = {
   jam: '#e65100',
   shove: '#e65100',
 };
-const FALLBACK_COLORS = ['#1b7f3b', '#1f5fa8', '#b3261e', '#c2185b', '#7b1fa2', '#e65100', '#2b3138'];
+const FALLBACK_COLORS = [
+  '#1b7f3b',
+  '#1f5fa8',
+  '#b3261e',
+  '#c2185b',
+  '#7b1fa2',
+  '#e65100',
+  '#2b3138',
+];
 const POSTFLOP_ORDER = ['SB', 'BB', 'UTG', 'MP', 'CO', 'BTN'];
 const ACTION_ORDER = ['Fold', 'Call', 'Raise', 'All-in'];

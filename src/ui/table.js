@@ -21,7 +21,7 @@ function renderTable(sc) {
   const betsEl = document.getElementById('tableBets');
   if (betsEl) betsEl.innerHTML = '';
   const heroIdx = POSITIONS.indexOf(tableState.meta.hero);
-  const opponents = tableState.seats.filter(seat => !seat.hero);
+  const opponents = tableState.seats.filter((seat) => !seat.hero);
   const names = randomPlayerNames(opponents.length);
   const nameByPos = Object.fromEntries(opponents.map((seat, index) => [seat.pos, names[index]]));
 
@@ -40,7 +40,7 @@ function renderTable(sc) {
 
     const nameEl = document.createElement('div');
     nameEl.className = 'seat-name';
-    nameEl.textContent = seat.hero ? 'You' : (nameByPos[seat.pos] || 'Player');
+    nameEl.textContent = seat.hero ? 'You' : nameByPos[seat.pos] || 'Player';
     el.appendChild(nameEl);
 
     const badge = document.createElement('div');
@@ -84,7 +84,17 @@ function renderTable(sc) {
       stack.className = 'bet-stack';
       stack.dataset.slot = String(slot);
       stack.style.setProperty('--chip-color', actionColor(seat.badge));
-      const chipCounts = { open: 2, raise: 2, rfi: 2, call: 1, '3bet': 3, '4bet': 4, squeeze: 4, '5bet': 5, allin: 5 };
+      const chipCounts = {
+        open: 2,
+        raise: 2,
+        rfi: 2,
+        call: 1,
+        '3bet': 3,
+        '4bet': 4,
+        squeeze: 4,
+        '5bet': 5,
+        allin: 5,
+      };
       const count = chipCounts[normAction(seat.badge)] || 1;
       const chipStack = document.createElement('div');
       chipStack.className = 'chip-stack';
@@ -123,14 +133,34 @@ function renderTable(sc) {
   const summaryEl = document.getElementById('tableA11ySummary');
   if (summaryEl) {
     const heroText = tableState.meta.hero ? 'Hero ' + tableState.meta.hero + '.' : '';
-    const spotText = tableState.meta.spot ? 'Spot ' + tableState.meta.spot.replace(/_/g, ' ') + '.' : '';
-    const seatText = tableState.seats.map(seat => {
-      const action = badgeLabel(seat.badge || 'Fold', tableState.sizing);
-      const bet = seat.betAmount ? ' ' + formatBb(seat.betAmount) : '';
-      return seat.pos + (seat.hero ? ' (hero)' : '') + ': ' + action + bet + (seat.toAct ? ', to act' : '');
-    }).join('. ');
-    const warningText = tableState.warnings.length ? ' Warning: ' + tableState.warnings.join(' ') : '';
-    summaryEl.textContent = [heroText, spotText, seatText, 'Pot ' + formatBb(tableState.pot) + '.', tableState.potNote, warningText]
+    const spotText = tableState.meta.spot
+      ? 'Spot ' + tableState.meta.spot.replace(/_/g, ' ') + '.'
+      : '';
+    const seatText = tableState.seats
+      .map((seat) => {
+        const action = badgeLabel(seat.badge || 'Fold', tableState.sizing);
+        const bet = seat.betAmount ? ' ' + formatBb(seat.betAmount) : '';
+        return (
+          seat.pos +
+          (seat.hero ? ' (hero)' : '') +
+          ': ' +
+          action +
+          bet +
+          (seat.toAct ? ', to act' : '')
+        );
+      })
+      .join('. ');
+    const warningText = tableState.warnings.length
+      ? ' Warning: ' + tableState.warnings.join(' ')
+      : '';
+    summaryEl.textContent = [
+      heroText,
+      spotText,
+      seatText,
+      'Pot ' + formatBb(tableState.pot) + '.',
+      tableState.potNote,
+      warningText,
+    ]
       .filter(Boolean)
       .join(' ');
   }

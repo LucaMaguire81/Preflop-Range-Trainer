@@ -26,7 +26,9 @@ const ALL_HAND_SET = new Set(ALL_HANDS);
 const HAND_ORDER = new Map(ALL_HANDS.map((h, i) => [h, i]));
 
 function normAction(action) {
-  return String(action || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  return String(action || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
 }
 
 function parseSpec(spec) {
@@ -154,7 +156,9 @@ function expandDash(token) {
     return out;
   }
 
-  throw new Error(`Unsupported range "${token}". Use matching high cards, matching low cards, matching gaps, or a pair range.`);
+  throw new Error(
+    `Unsupported range "${token}". Use matching high cards, matching low cards, matching gaps, or a pair range.`,
+  );
 }
 
 function expandToken(token) {
@@ -166,7 +170,10 @@ function expandToken(token) {
 }
 
 function parseRange(text) {
-  const tokens = String(text).split(/[,\s]+/).map(t => t.trim()).filter(Boolean);
+  const tokens = String(text)
+    .split(/[,\s]+/)
+    .map((t) => t.trim())
+    .filter(Boolean);
   if (!tokens.length) throw new Error('Range is empty');
   const hands = new Set();
   for (const token of tokens) {
@@ -174,7 +181,7 @@ function parseRange(text) {
     try {
       expanded = expandToken(token);
     } catch (e) {
-      throw new Error(`"${token}": ${e.message}`);
+      throw new Error(`"${token}": ${e.message}`, { cause: e });
     }
     for (const h of expanded) {
       if (!ALL_HAND_SET.has(h)) throw new Error(`Invalid hand "${h}" produced by "${token}"`);
@@ -197,13 +204,17 @@ function normalizeMetaValue(key, rawValue, context) {
   if (key === 'spot') {
     const normalized = value.toLowerCase().replace(/[\s-]+/g, '_');
     if (!VALID_SPOT_SET.has(normalized)) {
-      throw new Error(`${context}: invalid spot "${value}". Valid spots: ${VALID_SPOTS.join(', ')}.`);
+      throw new Error(
+        `${context}: invalid spot "${value}". Valid spots: ${VALID_SPOTS.join(', ')}.`,
+      );
     }
     return normalized;
   }
   const normalized = value.toUpperCase();
   if (!VALID_POSITION_SET.has(normalized)) {
-    throw new Error(`${context}: invalid position "${value}". Valid positions: ${VALID_POSITIONS.join(', ')}.`);
+    throw new Error(
+      `${context}: invalid position "${value}". Valid positions: ${VALID_POSITIONS.join(', ')}.`,
+    );
   }
   return normalized;
 }
@@ -213,7 +224,8 @@ function parseMetaLine(line, scenario, lineNo) {
   if (!m) return null;
   const key = m[1].toLowerCase();
   if (!META_KEY_SET.has(key)) return null;
-  if (!scenario) throw new Error(`Line ${lineNo}: metadata "${m[1]}" found before a scenario header.`);
+  if (!scenario)
+    throw new Error(`Line ${lineNo}: metadata "${m[1]}" found before a scenario header.`);
   const context = `Scenario "${scenario}", metadata "${m[1]}"`;
   return { key, value: normalizeMetaValue(key, m[2], context) };
 }
@@ -246,7 +258,7 @@ function parseCSVLine(line) {
   }
   if (inQuotes) throw new Error('Unclosed CSV quote');
   out.push(cur);
-  return out.map(s => s.trim());
+  return out.map((s) => s.trim());
 }
 
 function parseBlock(text) {
@@ -294,7 +306,10 @@ function parseBlock(text) {
       continue;
     }
 
-    if (!scenario) throw new Error(`Line ${i + 1}: range found before a scenario header. Start with "### Scenario Name".`);
+    if (!scenario)
+      throw new Error(
+        `Line ${i + 1}: range found before a scenario header. Start with "### Scenario Name".`,
+      );
     const idx = line.indexOf(':');
     if (idx === -1) throw new Error(`Line ${i + 1}: expected "Action: range".`);
     const label = line.slice(0, idx).trim();
@@ -303,8 +318,12 @@ function parseBlock(text) {
 
     const mixMatch = /^mix\s+(.+)$/i.exec(label);
     if (mixMatch) {
-      const specs = mixMatch[1].split('/').map(part => part.trim()).filter(Boolean);
-      if (specs.length < 2) throw new Error(`Line ${i + 1}: a Mix line needs at least two actions separated by "/".`);
+      const specs = mixMatch[1]
+        .split('/')
+        .map((part) => part.trim())
+        .filter(Boolean);
+      if (specs.length < 2)
+        throw new Error(`Line ${i + 1}: a Mix line needs at least two actions separated by "/".`);
       const mixActions = specs.map((spec) => {
         const weighted = /^(.*?)\s+(\d+(?:\.\d+)?)%?$/.exec(spec);
         let display = spec;
@@ -313,12 +332,15 @@ function parseBlock(text) {
           display = weighted[1].trim();
           weight = Number(weighted[2]) / 100;
         }
-        if (!display || !normAction(display)) throw new Error(`Line ${i + 1}: invalid action in Mix line.`);
-        if (!Number.isFinite(weight) || weight <= 0 || weight > 1) throw new Error(`Line ${i + 1}: invalid Mix weight.`);
+        if (!display || !normAction(display))
+          throw new Error(`Line ${i + 1}: invalid action in Mix line.`);
+        if (!Number.isFinite(weight) || weight <= 0 || weight > 1)
+          throw new Error(`Line ${i + 1}: invalid Mix weight.`);
         return { display, weight };
       });
       const sum = mixActions.reduce((total, action) => total + action.weight, 0);
-      if (Math.abs(sum - 1) > 0.001) throw new Error(`Line ${i + 1}: Mix weights must add up to 100.`);
+      if (Math.abs(sum - 1) > 0.001)
+        throw new Error(`Line ${i + 1}: Mix weights must add up to 100.`);
       rows.push({ scenario, mixActions, range, description });
       continue;
     }
@@ -340,19 +362,25 @@ function parseCSV(text) {
     try {
       fields = parseCSVLine(line);
     } catch (e) {
-      throw new Error(`Line ${i + 1}: ${e.message}`);
+      throw new Error(`Line ${i + 1}: ${e.message}`, { cause: e });
     }
     if (!checkedHeader) {
       checkedHeader = true;
-      const low = fields.map(f => f.toLowerCase());
-      if (low[0] === 'scenario' && (low.includes('range') || low.includes('hands') || low.includes('hand'))) continue;
+      const low = fields.map((f) => f.toLowerCase());
+      if (
+        low[0] === 'scenario' &&
+        (low.includes('range') || low.includes('hands') || low.includes('hand'))
+      )
+        continue;
     }
     let scenario;
     let action;
     let range;
     let description = '';
     if (fields.length === 2) {
-      throw new Error(`Line ${i + 1}: CSV needs scenario,action,range (action column is required).`);
+      throw new Error(
+        `Line ${i + 1}: CSV needs scenario,action,range (action column is required).`,
+      );
     } else if (fields.length === 3) {
       scenario = fields[0];
       action = fields[1];
@@ -363,9 +391,12 @@ function parseCSV(text) {
       range = fields[2];
       description = fields[3];
     } else {
-      throw new Error(`Line ${i + 1}: expected 3 or 4 CSV columns, got ${fields.length}. Quote ranges that contain commas.`);
+      throw new Error(
+        `Line ${i + 1}: expected 3 or 4 CSV columns, got ${fields.length}. Quote ranges that contain commas.`,
+      );
     }
-    if (!scenario || !action || !range) throw new Error(`Line ${i + 1}: scenario, action, and range are required.`);
+    if (!scenario || !action || !range)
+      throw new Error(`Line ${i + 1}: scenario, action, and range are required.`);
     rows.push({ scenario, action, range, description });
   }
   return rows;
@@ -413,7 +444,9 @@ function buildScenarioRecord(name, description, meta, rawActions, rawMix) {
       normalized.push({ display, norm, weight });
     }
     if (normalized.length < 2) continue;
-    const nonFold = normalized.filter(part => part.norm !== 'fold').sort((a, b) => b.weight - a.weight);
+    const nonFold = normalized
+      .filter((part) => part.norm !== 'fold')
+      .sort((a, b) => b.weight - a.weight);
     for (const part of nonFold) {
       usedInMix.add(part.norm);
       if (!actionByNorm.has(part.norm)) {
@@ -429,10 +462,11 @@ function buildScenarioRecord(name, description, meta, rawActions, rawMix) {
     }
   }
 
-  const keptActions = actions.filter(entry => entry.hands.length || usedInMix.has(entry.norm));
+  const keptActions = actions.filter((entry) => entry.hands.length || usedInMix.has(entry.norm));
   if (!keptActions.length) return null;
-  for (const entry of keptActions) entry.hands.sort((a, b) => HAND_ORDER.get(a) - HAND_ORDER.get(b));
-  const drillActions = keptActions.map(entry => entry.display);
+  for (const entry of keptActions)
+    entry.hands.sort((a, b) => HAND_ORDER.get(a) - HAND_ORDER.get(b));
+  const drillActions = keptActions.map((entry) => entry.display);
   drillActions.push('Fold');
   const out = {
     name,
@@ -458,13 +492,18 @@ function buildScenarios(rows) {
     const norm = mixSpecs ? null : normAction(action);
     if (!mixSpecs && !norm) throw new Error(`Scenario "${name}": action cannot be empty.`);
 
-    if (!raw.has(name)) raw.set(name, { name, description: '', meta: {}, actionMap: new Map(), mixMap: new Map() });
+    if (!raw.has(name))
+      raw.set(name, { name, description: '', meta: {}, actionMap: new Map(), mixMap: new Map() });
     const sc = raw.get(name);
     if (row.description && !sc.description) sc.description = String(row.description).trim();
     if (row.meta && typeof row.meta === 'object') {
       for (const key of META_KEYS) {
         if (row.meta[key] == null || row.meta[key] === '') continue;
-        sc.meta[key] = normalizeMetaValue(key, row.meta[key], `Scenario "${name}", metadata "${key}"`);
+        sc.meta[key] = normalizeMetaValue(
+          key,
+          row.meta[key],
+          `Scenario "${name}", metadata "${key}"`,
+        );
       }
     }
 
@@ -472,27 +511,38 @@ function buildScenarios(rows) {
     try {
       hands = parseRange(row.range);
     } catch (e) {
-      throw new Error(`Scenario "${name}", action "${mixSpecs ? 'Mix' : action}": ${e.message}`);
+      throw new Error(`Scenario "${name}", action "${mixSpecs ? 'Mix' : action}": ${e.message}`, {
+        cause: e,
+      });
     }
 
     if (mixSpecs) {
       const seen = new Set();
       for (const spec of mixSpecs) {
         const specNorm = normAction(spec.display);
-        if (seen.has(specNorm)) throw new Error(`Scenario "${name}": "${spec.display}" appears twice in the same Mix line.`);
+        if (seen.has(specNorm))
+          throw new Error(
+            `Scenario "${name}": "${spec.display}" appears twice in the same Mix line.`,
+          );
         seen.add(specNorm);
         if (specNorm !== 'fold' && !sc.actionMap.has(specNorm)) {
           sc.actionMap.set(specNorm, { display: spec.display, hands: new Set() });
         }
       }
       for (const h of hands) {
-        if (sc.mixMap.has(h)) throw new Error(`Scenario "${name}": ${h} is listed in more than one Mix line.`);
+        if (sc.mixMap.has(h))
+          throw new Error(`Scenario "${name}": ${h} is listed in more than one Mix line.`);
         for (const [, other] of sc.actionMap) {
           if (other.hands.has(h)) {
-            throw new Error(`Scenario "${name}": ${h} is both in "${other.display}" and a Mix line.`);
+            throw new Error(
+              `Scenario "${name}": ${h} is both in "${other.display}" and a Mix line.`,
+            );
           }
         }
-        sc.mixMap.set(h, mixSpecs.map(spec => ({ display: spec.display, weight: spec.weight })));
+        sc.mixMap.set(
+          h,
+          mixSpecs.map((spec) => ({ display: spec.display, weight: spec.weight })),
+        );
       }
       continue;
     }
@@ -501,10 +551,13 @@ function buildScenarios(rows) {
     const entry = sc.actionMap.get(norm);
 
     for (const h of hands) {
-      if (sc.mixMap.has(h)) throw new Error(`Scenario "${name}": ${h} is both in a Mix line and "${entry.display}".`);
+      if (sc.mixMap.has(h))
+        throw new Error(`Scenario "${name}": ${h} is both in a Mix line and "${entry.display}".`);
       for (const [otherNorm, other] of sc.actionMap) {
         if (otherNorm !== norm && other.hands.has(h)) {
-          throw new Error(`Scenario "${name}": ${h} is listed in both "${other.display}" and "${entry.display}". Ranges must not overlap.`);
+          throw new Error(
+            `Scenario "${name}": ${h} is listed in both "${other.display}" and "${entry.display}". Ranges must not overlap.`,
+          );
         }
       }
       entry.hands.add(h);
@@ -521,7 +574,11 @@ function buildScenarios(rows) {
     if (!actions.length) throw new Error(`Scenario "${sc.name}" has no non-fold actions.`);
     const mix = {};
     for (const [hand, parts] of sc.mixMap) {
-      mix[hand] = parts.map(part => ({ display: part.display, norm: normAction(part.display), weight: part.weight }));
+      mix[hand] = parts.map((part) => ({
+        display: part.display,
+        norm: normAction(part.display),
+        weight: part.weight,
+      }));
     }
     const out = buildScenarioRecord(sc.name, sc.description, sc.meta, actions, mix);
     if (!out) throw new Error(`Scenario "${sc.name}" has no non-fold actions.`);
@@ -533,11 +590,13 @@ function buildScenarios(rows) {
 }
 
 function parseInput(text) {
-  const cleaned = String(text).replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+  const cleaned = String(text)
+    .replace(/^\uFEFF/, '')
+    .replace(/\r\n?/g, '\n');
   const lines = cleaned.split('\n');
-  const first = lines.find(l => l.trim());
+  const first = lines.find((l) => l.trim());
   if (!first) throw new Error('No range data found.');
-  const isBlock = lines.some(l => /^\s*###\s+/.test(l)) || /^\s*\[[^\]]+\]\s*$/.test(first);
+  const isBlock = lines.some((l) => /^\s*###\s+/.test(l)) || /^\s*\[[^\]]+\]\s*$/.test(first);
   const rows = isBlock ? parseBlock(cleaned) : parseCSV(cleaned);
   if (!rows.length) throw new Error('No ranges found.');
   return buildScenarios(rows);

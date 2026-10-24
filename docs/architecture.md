@@ -13,16 +13,16 @@
 
 ## Camadas
 
-| Camada | Local | Responsabilidade |
-|---|---|---|
-| Entry point | `index.html` | Markup, links de CSS e ordem dos scripts |
-| Core | `src/core/` | Parser, normalização canónica, constantes e utilitários |
-| Data | `src/data/` | `SAMPLE_TEXT` e `EXACT_RANGES_TEXT` |
-| Domain | `src/domain/` | Cenários, mesa, SRS/drill, estatísticas e weaknesses |
-| State | `src/state/` | Estado mutável, persistência, migração e agendamento |
-| UI | `src/ui/` | Render, eventos, import por texto e grid builder |
-| Dev | `src/dev/` | Auto-reload opcional com `?dev=1` |
-| Tests | `tests/` | Testes de regressão com jsdom |
+| Camada      | Local         | Responsabilidade                                        |
+| ----------- | ------------- | ------------------------------------------------------- |
+| Entry point | `index.html`  | Markup, links de CSS e ordem dos scripts                |
+| Core        | `src/core/`   | Parser, normalização canónica, constantes e utilitários |
+| Data        | `src/data/`   | `SAMPLE_TEXT` e `EXACT_RANGES_TEXT`                     |
+| Domain      | `src/domain/` | Cenários, mesa, SRS/drill, estatísticas e weaknesses    |
+| State       | `src/state/`  | Estado mutável, persistência, migração e agendamento    |
+| UI          | `src/ui/`     | Render, eventos, import por texto e grid builder        |
+| Dev         | `src/dev/`    | Auto-reload opcional com `?dev=1`                       |
+| Tests       | `tests/`      | Testes de regressão com jsdom                           |
 
 ## Ordem de carregamento
 

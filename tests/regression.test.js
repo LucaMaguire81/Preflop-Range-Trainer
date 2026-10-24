@@ -67,7 +67,8 @@ function resetApp() {
     newSession();
   `);
   const startBtn = window.document.getElementById('startDrillBtn');
-  if (startBtn && window.document.getElementById('question').style.display === 'none') startBtn.click();
+  if (startBtn && window.document.getElementById('question').style.display === 'none')
+    startBtn.click();
 }
 
 function tableFor(text, name) {
@@ -466,7 +467,7 @@ test('Weakness Hunter requires enough sample before naming a weakness', () => {
   })()`);
   assert.strictEqual(result.analyzed, 3);
   assert.strictEqual(result.attempts, 45);
-  assert.ok(Math.abs(result.accuracy - (30 / 45)) < 0.0001);
+  assert.ok(Math.abs(result.accuracy - 30 / 45) < 0.0001);
   assert.deepStrictEqual(result.needs, ['UTG RFI']);
   assert.ok(result.principal.includes('UTG RFI'));
   assert.strictEqual(result.summaryAnalyzed, '3');
@@ -553,8 +554,13 @@ test('vs_4bet exposes a single all-in action and evaluates it as correct', () =>
       feedback: document.getElementById('qFeedback').textContent,
     };
   })()`);
-  assert.ok(!result.labels.some(item => item.action === 'Raise'), 'vs_4bet must not expose Raise');
-  assert.ok(result.labels.some(item => item.action === 'All-in' && item.label.includes('All-in')));
+  assert.ok(
+    !result.labels.some((item) => item.action === 'Raise'),
+    'vs_4bet must not expose Raise',
+  );
+  assert.ok(
+    result.labels.some((item) => item.action === 'All-in' && item.label.includes('All-in')),
+  );
   assert.strictEqual(result.nextDisabled, false);
   assert.ok(result.feedbackClass.includes('good'), result.feedback);
 });
@@ -594,7 +600,8 @@ test('reserved scenario names are rejected by parser and store', () => {
     return { parserErrors, storeError };
   })()`);
   assert.strictEqual(result.parserErrors.length, 3);
-  for (const message of result.parserErrors) assert.ok(message.toLowerCase().includes('reserved'), message);
+  for (const message of result.parserErrors)
+    assert.ok(message.toLowerCase().includes('reserved'), message);
   assert.ok(result.storeError.toLowerCase().includes('reserved'), result.storeError);
 });
 
@@ -936,7 +943,9 @@ test('legacy state migrates to the new localStorage keys', () => {
         drillActions: ['Raise', 'Fold'],
       },
     },
-    progress: { 'Legacy RFI::AA': { box: 2, seen: 3, correct: 2, wrong: 1, last: 1, due: 9999999999999 } },
+    progress: {
+      'Legacy RFI::AA': { box: 2, seen: 3, correct: 2, wrong: 1, last: 1, due: 9999999999999 },
+    },
     settings: { includeFold: false, positionFilter: 'all', sessionSize: 20 },
     initialized: true,
     rangeSet: 'custom',
@@ -999,7 +1008,10 @@ test('corrupt progress preserves ranges and shows a warning', () => {
   assert.strictEqual(result.scenario, true);
   assert.strictEqual(result.progressCount, 0);
   assert.ok(result.status.toLowerCase().includes('progress could not be read'), result.status);
-  assert.strictEqual(app.window.localStorage.getItem('preflopRangeTrainer.progress.v1'), '{bad progress');
+  assert.strictEqual(
+    app.window.localStorage.getItem('preflopRangeTrainer.progress.v1'),
+    '{bad progress',
+  );
   app.dom.window.close();
 });
 
@@ -1242,8 +1254,8 @@ test('empty drill state shows the right actions for filters', () => {
 
 test('reset action is labelled as progress and stats', () => {
   const labels = page(`(() => ({
-    stats: document.getElementById('resetStatsBtn').textContent,
-    importTab: document.getElementById('resetProgressBtn').textContent,
+    stats: document.getElementById('resetStatsBtn').textContent.trim(),
+    importTab: document.getElementById('resetProgressBtn').textContent.trim(),
   }))()`);
   assert.strictEqual(labels.stats, 'Reset progress & stats');
   assert.strictEqual(labels.importTab, 'Reset progress & stats');
@@ -1330,7 +1342,7 @@ test('parser and store share scenario normalization', () => {
 
 test('index loads store before domain consumers and leaves autoreload out by default', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-  const order = [...html.matchAll(/<script src="([^"]+)"/g)].map(match => match[1]);
+  const order = [...html.matchAll(/<script src="([^"]+)"/g)].map((match) => match[1]);
   assert.ok(order.indexOf('src/core/parser.js') < order.indexOf('src/state/store.js'));
   assert.ok(order.indexOf('src/state/store.js') < order.indexOf('src/domain/stats.js'));
   assert.ok(order.indexOf('src/state/store.js') < order.indexOf('src/domain/weakness.js'));

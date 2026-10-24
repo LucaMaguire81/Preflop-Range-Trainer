@@ -7,10 +7,17 @@
     "dev": "python3 -m http.server 5173",
     "serve": "python3 -m http.server 5173",
     "check": "node scripts/check-syntax.js",
-    "test": "node tests/regression.test.js"
+    "test": "node tests/regression.test.js",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "devDependencies": {
-    "jsdom": "^26.0.0"
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.13.0",
+    "globals": "^17.13.0",
+    "jsdom": "^26.0.0",
+    "prettier": "^3.9.10"
   },
   "engines": {
     "node": ">=18"

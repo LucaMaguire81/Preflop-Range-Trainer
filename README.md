@@ -97,21 +97,26 @@ O auto-reload de desenvolvimento só é carregado com `?dev=1`, por exemplo
 
 No VS Code:
 
-- **Live Server**: clicar em *Go Live* (porta 5173).
+- **Live Server**: clicar em _Go Live_ (porta 5173).
 - **Terminal > Run Task**: `Servir app (porta 5173)`.
 - **F5**: `Abrir app no Chrome (localhost:5173)` (com a app já servida).
 
 ## Testes e verificação
 
 ```bash
-npm test        # testes de regressão com jsdom
-npm run check   # node --check em todos os ficheiros JS
+npm test          # testes de regressão com jsdom
+npm run check     # node --check em todos os ficheiros JS
+npm run lint      # ESLint
+npm run format:check
 ```
 
 `npm test` carrega `index.html`, resolve os `<script src>` através de
 `tests/helpers/load-app.js` e cobre parser, import por texto, grid builder,
 persistência e migração, corrupção de dados, quota, SRS, Weakness Hunter,
 acessibilidade, caching e carregamento.
+
+O workflow em `.github/workflows/ci.yml` corre `npm ci`, `npm run check`,
+`npm test`, `npm run lint` e `npm run format:check`.
 
 ## Importar e criar ranges
 

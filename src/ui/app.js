@@ -118,10 +118,11 @@ function wireEvents() {
   if (builderName) builderName.addEventListener('change', prefillBuilderFromScenario);
   if (builderActionSelect) builderActionSelect.addEventListener('change', renderBuilderGrid);
   const builderClearBtn = document.getElementById('builderClearBtn');
-  if (builderClearBtn) builderClearBtn.addEventListener('click', () => {
-    clearBuilderGrid();
-    setStatus('Grid cleared.', 'good');
-  });
+  if (builderClearBtn)
+    builderClearBtn.addEventListener('click', () => {
+      clearBuilderGrid();
+      setStatus('Grid cleared.', 'good');
+    });
   const builderSaveBtn = document.getElementById('builderSaveBtn');
   if (builderSaveBtn) builderSaveBtn.addEventListener('click', saveBuiltScenario);
   const builderTrainBtn = document.getElementById('builderTrainBtn');
@@ -139,7 +140,10 @@ function wireEvents() {
     weaknessTab.addEventListener('click', (event) => {
       const trainBtn = event.target.closest('[data-weakness-train]');
       if (trainBtn) {
-        startFocusedDrill(trainBtn.dataset.weaknessTrain, trainBtn.dataset.weaknessHand ? [trainBtn.dataset.weaknessHand] : null);
+        startFocusedDrill(
+          trainBtn.dataset.weaknessTrain,
+          trainBtn.dataset.weaknessHand ? [trainBtn.dataset.weaknessHand] : null,
+        );
         return;
       }
       if (event.target.closest('[data-weakness-start-drill]')) startNormalDrill();
@@ -154,7 +158,9 @@ function wireEvents() {
     if (!answered && current) {
       const keyNumber = Number(event.key);
       if (/^[1-9]$/.test(event.key) && keyNumber <= ACTION_ORDER.length) {
-        const button = document.querySelector('#qActions .action-btn[data-key="' + event.key + '"]');
+        const button = document.querySelector(
+          '#qActions .action-btn[data-key="' + event.key + '"]',
+        );
         if (button) {
           event.preventDefault();
           button.click();
@@ -202,12 +208,13 @@ function init() {
   } else if (loaded) {
     try {
       state = normalizeLoadedState(loaded);
-    } catch (e) {
+    } catch {
       const raw = readStorage(SCENARIOS_KEY) || readStorage(STORAGE_KEY);
       const backup = raw ? preserveCorruptValue(SCENARIOS_KEY, raw) : null;
       storageLoadError = {
         type: 'ranges',
-        message: 'Saved ranges are invalid and were not loaded.' +
+        message:
+          'Saved ranges are invalid and were not loaded.' +
           (backup ? ' The original value was preserved in ' + backup + '.' : '') +
           ' Import or clear data explicitly to continue.',
       };
@@ -222,8 +229,8 @@ function init() {
       if (!state.rangeSet && names.length) {
         try {
           const sampleNames = new Set(Object.keys(parseInput(SAMPLE_TEXT).scenarios));
-          oldSample = names.every(name => sampleNames.has(name));
-        } catch (e) {
+          oldSample = names.every((name) => sampleNames.has(name));
+        } catch {
           oldSample = false;
         }
       }
@@ -231,7 +238,7 @@ function init() {
         try {
           state.scenarios = parseInput(EXACT_RANGES_TEXT).scenarios;
           state.rangeSet = EXACT_RANGE_SET;
-        } catch (e) {
+        } catch {
           state.scenarios = {};
         }
         state.initialized = true;
@@ -244,7 +251,7 @@ function init() {
     try {
       state.scenarios = parseInput(EXACT_RANGES_TEXT).scenarios;
       state.rangeSet = EXACT_RANGE_SET;
-    } catch (e) {
+    } catch {
       state.scenarios = {};
     }
     state.initialized = true;

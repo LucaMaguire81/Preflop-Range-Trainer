@@ -1,311 +1,448 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Preflop Range Trainer</title>
-<link rel="icon" type="image/png" href="assets/polarize-logo.png">
-<link rel="stylesheet" href="src/styles/app.css">
-</head>
-<body>
-<a class="skip-link" href="#main">Skip to content</a>
-<header>
-  <div class="brand">
-    <img src="assets/polarize-logo.png" alt="Polarize Poker">
-    <h1>Preflop Range Trainer <span class="beta-badge" aria-label="Beta version">BETA</span></h1>
-  </div>
-  <nav class="tabs" role="tablist" aria-label="Sections">
-    <button id="tabBtn-drill" data-tab="drill" class="active" role="tab" aria-selected="true" aria-controls="tab-drill" tabindex="0">Drill</button>
-    <button id="tabBtn-stats" data-tab="stats" role="tab" aria-selected="false" aria-controls="tab-stats" tabindex="-1">Stats</button>
-    <button id="tabBtn-weakness" data-tab="weakness" role="tab" aria-selected="false" aria-controls="tab-weakness" tabindex="-1">Weakness Hunter</button>
-    <button id="tabBtn-ranges" data-tab="ranges" role="tab" aria-selected="false" aria-controls="tab-ranges" tabindex="-1">Ranges</button>
-    <button id="tabBtn-import" data-tab="import" role="tab" aria-selected="false" aria-controls="tab-import" tabindex="-1">Import</button>
-  </nav>
-</header>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Preflop Range Trainer</title>
+    <link rel="icon" type="image/png" href="assets/polarize-logo.png" />
+    <link rel="stylesheet" href="src/styles/app.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header>
+      <div class="brand">
+        <img src="assets/polarize-logo.png" alt="Polarize Poker" />
+        <h1>
+          Preflop Range Trainer <span class="beta-badge" aria-label="Beta version">BETA</span>
+        </h1>
+      </div>
+      <nav class="tabs" role="tablist" aria-label="Sections">
+        <button
+          id="tabBtn-drill"
+          data-tab="drill"
+          class="active"
+          role="tab"
+          aria-selected="true"
+          aria-controls="tab-drill"
+          tabindex="0"
+        >
+          Drill
+        </button>
+        <button
+          id="tabBtn-stats"
+          data-tab="stats"
+          role="tab"
+          aria-selected="false"
+          aria-controls="tab-stats"
+          tabindex="-1"
+        >
+          Stats
+        </button>
+        <button
+          id="tabBtn-weakness"
+          data-tab="weakness"
+          role="tab"
+          aria-selected="false"
+          aria-controls="tab-weakness"
+          tabindex="-1"
+        >
+          Weakness Hunter
+        </button>
+        <button
+          id="tabBtn-ranges"
+          data-tab="ranges"
+          role="tab"
+          aria-selected="false"
+          aria-controls="tab-ranges"
+          tabindex="-1"
+        >
+          Ranges
+        </button>
+        <button
+          id="tabBtn-import"
+          data-tab="import"
+          role="tab"
+          aria-selected="false"
+          aria-controls="tab-import"
+          tabindex="-1"
+        >
+          Import
+        </button>
+      </nav>
+    </header>
 
-<main id="main">
-  <section id="tab-drill" class="tab active" role="tabpanel" aria-labelledby="tabBtn-drill" tabindex="0">
-    <h2 id="drillHeading" class="tab-heading" tabindex="-1">Drill</h2>
-    <div class="panel">
-      <div class="row between">
-        <div class="row">
-          <label for="positionFilter">Position</label>
-          <select id="positionFilter">
-            <option value="all">All positions</option>
-            <option value="UTG">UTG</option>
-            <option value="MP">MP</option>
-            <option value="CO">CO</option>
-            <option value="BTN">BTN</option>
-            <option value="SB">SB</option>
-            <option value="BB">BB</option>
-          </select>
-          <label style="display:flex; align-items:center; gap:7px; cursor:pointer;">
-            <input type="checkbox" id="includeFold" checked>
-            Include fold hands
-          </label>
-          <label for="sessionSize">Session size</label>
-          <select id="sessionSize">
-            <option value="20">20</option>
-            <option value="50" selected>50</option>
-            <option value="100">100</option>
-            <option value="0">All</option>
-          </select>
+    <main id="main">
+      <section
+        id="tab-drill"
+        class="tab active"
+        role="tabpanel"
+        aria-labelledby="tabBtn-drill"
+        tabindex="0"
+      >
+        <h2 id="drillHeading" class="tab-heading" tabindex="-1">Drill</h2>
+        <div class="panel">
+          <div class="row between">
+            <div class="row">
+              <label for="positionFilter">Position</label>
+              <select id="positionFilter">
+                <option value="all">All positions</option>
+                <option value="UTG">UTG</option>
+                <option value="MP">MP</option>
+                <option value="CO">CO</option>
+                <option value="BTN">BTN</option>
+                <option value="SB">SB</option>
+                <option value="BB">BB</option>
+              </select>
+              <label style="display: flex; align-items: center; gap: 7px; cursor: pointer">
+                <input type="checkbox" id="includeFold" checked />
+                Include fold hands
+              </label>
+              <label for="sessionSize">Session size</label>
+              <select id="sessionSize">
+                <option value="20">20</option>
+                <option value="50" selected>50</option>
+                <option value="100">100</option>
+                <option value="0">All</option>
+              </select>
+            </div>
+            <button id="newSessionBtn" class="btn">New session</button>
+          </div>
+          <div class="divider"></div>
+          <div class="row between">
+            <div class="stats">
+              <div class="stat"><b id="statCorrect">0</b><span>Correct</span></div>
+              <div class="stat"><b id="statWrong">0</b><span>Wrong</span></div>
+              <div class="stat"><b id="statAccuracy">N/A</b><span>Accuracy</span></div>
+              <div class="stat"><b id="statStreak">0</b><span>Streak</span></div>
+            </div>
+            <div class="hint" id="dueCount" role="status" aria-live="polite"></div>
+          </div>
         </div>
-        <button id="newSessionBtn" class="btn">New session</button>
-      </div>
-      <div class="divider"></div>
-      <div class="row between">
-        <div class="stats">
-          <div class="stat"><b id="statCorrect">0</b><span>Correct</span></div>
-          <div class="stat"><b id="statWrong">0</b><span>Wrong</span></div>
-          <div class="stat"><b id="statAccuracy">N/A</b><span>Accuracy</span></div>
-          <div class="stat"><b id="statStreak">0</b><span>Streak</span></div>
-        </div>
-        <div class="hint" id="dueCount" role="status" aria-live="polite"></div>
-      </div>
-    </div>
 
-    <div class="panel" id="drillPanel">
-      <div id="drillFocusBar" class="focus-bar" hidden>
-        <span>Training focus: <b id="drillFocusLabel"></b></span>
-        <button id="clearDrillFocusBtn" class="btn" type="button">Clear focus</button>
-      </div>
-      <div id="drillEmpty" class="empty">
-        <div id="drillEmptyText">No ranges loaded yet. Load the Divisão Cobre ranges to start.</div>
-        <div class="row" style="margin-top:14px; justify-content:center;">
-          <button id="emptyExactBtn" class="btn primary" type="button">Load Divisão Cobre ranges (59 charts)</button>
-          <button id="clearFilterBtn" class="btn" type="button" hidden>Clear filter</button>
+        <div class="panel" id="drillPanel">
+          <div id="drillFocusBar" class="focus-bar" hidden>
+            <span>Training focus: <b id="drillFocusLabel"></b></span>
+            <button id="clearDrillFocusBtn" class="btn" type="button">Clear focus</button>
+          </div>
+          <div id="drillEmpty" class="empty">
+            <div id="drillEmptyText">
+              No ranges loaded yet. Load the Divisão Cobre ranges to start.
+            </div>
+            <div class="row" style="margin-top: 14px; justify-content: center">
+              <button id="emptyExactBtn" class="btn primary" type="button">
+                Load Divisão Cobre ranges (59 charts)
+              </button>
+              <button id="clearFilterBtn" class="btn" type="button" hidden>Clear filter</button>
+            </div>
+          </div>
+          <div id="drillStart" class="empty" style="display: none">
+            <div>Ready to practice? Start the drill when you want.</div>
+            <div style="margin-top: 14px">
+              <button id="startDrillBtn" class="btn primary">Start drill</button>
+            </div>
+          </div>
+          <div id="drillComplete" class="empty" style="display: none">
+            <h2 id="sessionCompleteHeading" tabindex="-1" style="margin: 0 0 8px">
+              Session complete.
+            </h2>
+            <div id="sessionSummary" class="meta" style="margin-top: 8px"></div>
+            <div style="margin-top: 14px">
+              <button id="completeNewSessionBtn" class="btn primary">New session</button>
+            </div>
+          </div>
+          <div id="question" style="display: none">
+            <div class="question-head">
+              <h3 class="scenario-name" id="qScenario" tabindex="-1"></h3>
+              <div class="scenario-desc" id="qDescription"></div>
+            </div>
+            <div class="table-wrap">
+              <div id="positionTable" class="poker-table" aria-describedby="tableA11ySummary">
+                <div class="table-felt">
+                  <div class="table-center">
+                    <div class="pot-display" id="qPotDisplay">
+                      <span class="pot-chip" aria-hidden="true"></span
+                      ><span id="qPotValue">Pot 1.5bb</span>
+                    </div>
+                    <div class="pot-note" id="qPotNote"></div>
+                  </div>
+                </div>
+                <div id="tableBets" class="table-bets"></div>
+                <div id="tableSeats"></div>
+              </div>
+              <div class="hero-hand" id="qHeroHand">
+                <div class="cards" id="qCards"></div>
+                <div class="hand-notation" id="qNotation"></div>
+              </div>
+              <div
+                id="positionTableStatus"
+                class="table-status"
+                role="status"
+                aria-live="polite"
+              ></div>
+              <div id="tableA11ySummary" class="sr-only"></div>
+            </div>
+            <div class="actions" id="qActions"></div>
+            <div id="actionHint" class="hint" hidden></div>
+            <div class="feedback" id="qFeedback" aria-live="polite"></div>
+            <div class="next-wrap">
+              <button id="nextBtn" class="btn primary" disabled>Next hand</button>
+            </div>
+          </div>
         </div>
-      </div>
-      <div id="drillStart" class="empty" style="display:none">
-        <div>Ready to practice? Start the drill when you want.</div>
-        <div style="margin-top:14px;"><button id="startDrillBtn" class="btn primary">Start drill</button></div>
-      </div>
-      <div id="drillComplete" class="empty" style="display:none">
-        <h2 id="sessionCompleteHeading" tabindex="-1" style="margin:0 0 8px;">Session complete.</h2>
-        <div id="sessionSummary" class="meta" style="margin-top:8px;"></div>
-        <div style="margin-top:14px;"><button id="completeNewSessionBtn" class="btn primary">New session</button></div>
-      </div>
-      <div id="question" style="display:none">
-        <div class="question-head">
-          <h3 class="scenario-name" id="qScenario" tabindex="-1"></h3>
-          <div class="scenario-desc" id="qDescription"></div>
+      </section>
+
+      <section
+        id="tab-ranges"
+        class="tab"
+        role="tabpanel"
+        aria-labelledby="tabBtn-ranges"
+        tabindex="0"
+      >
+        <h2 id="rangesHeading" class="tab-heading" tabindex="-1">Ranges</h2>
+        <div class="panel">
+          <div class="row between">
+            <div class="row">
+              <label for="rangeScenario">Scenario</label>
+              <select id="rangeScenario"></select>
+            </div>
+          </div>
+          <div id="rangeMeta" class="meta"></div>
+          <div id="rangeGrid"></div>
+          <div id="rangeLegend" class="legend"></div>
         </div>
-        <div class="table-wrap">
-          <div id="positionTable" class="poker-table" aria-describedby="tableA11ySummary">
-            <div class="table-felt">
-              <div class="table-center">
-                <div class="pot-display" id="qPotDisplay"><span class="pot-chip" aria-hidden="true"></span><span id="qPotValue">Pot 1.5bb</span></div>
-                <div class="pot-note" id="qPotNote"></div>
+      </section>
+
+      <section
+        id="tab-stats"
+        class="tab"
+        role="tabpanel"
+        aria-labelledby="tabBtn-stats"
+        tabindex="0"
+      >
+        <div class="panel">
+          <div class="row between" style="margin-bottom: 12px">
+            <h2 id="statsHeading" tabindex="-1" style="margin: 0">Cumulative stats</h2>
+            <button id="resetStatsBtn" class="btn danger" type="button">
+              Reset progress & stats
+            </button>
+          </div>
+          <div class="stats stats-cumulative" id="cumulativeStats" aria-live="polite">
+            <div class="stat"><b id="statTotalSeen">0</b><span>Exercises</span></div>
+            <div class="stat"><b id="statTotalCorrect">0</b><span>Correct</span></div>
+            <div class="stat"><b id="statTotalWrong">0</b><span>Wrong</span></div>
+            <div class="stat"><b id="statTotalAccuracy">N/A</b><span>Accuracy</span></div>
+          </div>
+          <div class="divider"></div>
+          <div class="table-scroll">
+            <table class="data-table" id="positionStats">
+              <caption class="sr-only">
+                Cumulative accuracy by hero position
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Position</th>
+                  <th scope="col">Exercises</th>
+                  <th scope="col">Correct</th>
+                  <th scope="col">Wrong</th>
+                  <th scope="col">Accuracy</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <div class="hint" style="margin-top: 10px">
+            Derived from all saved answers. Unknown or removed scenarios are ignored.
+          </div>
+          <div class="hint">
+            Reset progress &amp; stats clears saved answers and spaced-repetition scheduling; your
+            ranges are kept.
+          </div>
+        </div>
+      </section>
+
+      <section
+        id="tab-weakness"
+        class="tab"
+        role="tabpanel"
+        aria-labelledby="tabBtn-weakness"
+        tabindex="0"
+      >
+        <div class="panel">
+          <div class="row between">
+            <div>
+              <h2 id="weaknessHeading" tabindex="-1" style="margin: 0">Weakness Hunter</h2>
+              <div class="meta" style="margin-top: 4px">
+                Your saved answers, analysed for the spots that need the most attention.
               </div>
             </div>
-            <div id="tableBets" class="table-bets"></div>
-            <div id="tableSeats"></div>
           </div>
-          <div class="hero-hand" id="qHeroHand">
-            <div class="cards" id="qCards"></div>
-            <div class="hand-notation" id="qNotation"></div>
+          <div class="divider"></div>
+          <div class="stats stats-cumulative" id="weaknessSummary" aria-live="polite">
+            <div class="stat"><b id="weaknessAnalyzed">0</b><span>Situations analyzed</span></div>
+            <div class="stat"><b id="weaknessNeeds">0</b><span>Need training</span></div>
+            <div class="stat"><b id="weaknessAccuracy">N/A</b><span>Global accuracy</span></div>
+            <div class="stat"><b id="weaknessAttempts">0</b><span>Responses analyzed</span></div>
           </div>
-          <div id="positionTableStatus" class="table-status" role="status" aria-live="polite"></div>
-          <div id="tableA11ySummary" class="sr-only"></div>
-        </div>
-        <div class="actions" id="qActions"></div>
-        <div id="actionHint" class="hint" hidden></div>
-        <div class="feedback" id="qFeedback" aria-live="polite"></div>
-        <div class="next-wrap">
-          <button id="nextBtn" class="btn primary" disabled>Next hand</button>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section id="tab-ranges" class="tab" role="tabpanel" aria-labelledby="tabBtn-ranges" tabindex="0">
-    <h2 id="rangesHeading" class="tab-heading" tabindex="-1">Ranges</h2>
-    <div class="panel">
-      <div class="row between">
-        <div class="row">
-          <label for="rangeScenario">Scenario</label>
-          <select id="rangeScenario"></select>
-        </div>
-      </div>
-      <div id="rangeMeta" class="meta"></div>
-      <div id="rangeGrid"></div>
-      <div id="rangeLegend" class="legend"></div>
-    </div>
-  </section>
-
-  <section id="tab-stats" class="tab" role="tabpanel" aria-labelledby="tabBtn-stats" tabindex="0">
-    <div class="panel">
-      <div class="row between" style="margin-bottom:12px;">
-        <h2 id="statsHeading" tabindex="-1" style="margin:0;">Cumulative stats</h2>
-        <button id="resetStatsBtn" class="btn danger" type="button">Reset progress & stats</button>
-      </div>
-      <div class="stats stats-cumulative" id="cumulativeStats" aria-live="polite">
-        <div class="stat"><b id="statTotalSeen">0</b><span>Exercises</span></div>
-        <div class="stat"><b id="statTotalCorrect">0</b><span>Correct</span></div>
-        <div class="stat"><b id="statTotalWrong">0</b><span>Wrong</span></div>
-        <div class="stat"><b id="statTotalAccuracy">N/A</b><span>Accuracy</span></div>
-      </div>
-      <div class="divider"></div>
-      <div class="table-scroll">
-        <table class="data-table" id="positionStats">
-          <caption class="sr-only">Cumulative accuracy by hero position</caption>
-          <thead>
-            <tr>
-              <th scope="col">Position</th>
-              <th scope="col">Exercises</th>
-              <th scope="col">Correct</th>
-              <th scope="col">Wrong</th>
-              <th scope="col">Accuracy</th>
-            </tr>
-          </thead>
-          <tbody></tbody>
-        </table>
-      </div>
-      <div class="hint" style="margin-top:10px;">Derived from all saved answers. Unknown or removed scenarios are ignored.</div>
-      <div class="hint">Reset progress &amp; stats clears saved answers and spaced-repetition scheduling; your ranges are kept.</div>
-    </div>
-  </section>
-
-  <section id="tab-weakness" class="tab" role="tabpanel" aria-labelledby="tabBtn-weakness" tabindex="0">
-    <div class="panel">
-      <div class="row between">
-        <div>
-          <h2 id="weaknessHeading" tabindex="-1" style="margin:0;">Weakness Hunter</h2>
-          <div class="meta" style="margin-top:4px;">Your saved answers, analysed for the spots that need the most attention.</div>
-        </div>
-      </div>
-      <div class="divider"></div>
-      <div class="stats stats-cumulative" id="weaknessSummary" aria-live="polite">
-        <div class="stat"><b id="weaknessAnalyzed">0</b><span>Situations analyzed</span></div>
-        <div class="stat"><b id="weaknessNeeds">0</b><span>Need training</span></div>
-        <div class="stat"><b id="weaknessAccuracy">N/A</b><span>Global accuracy</span></div>
-        <div class="stat"><b id="weaknessAttempts">0</b><span>Responses analyzed</span></div>
-      </div>
-      <div id="weaknessState" class="empty" style="display:none;"></div>
-      <div id="weaknessMain" class="weakness-main" hidden></div>
-      <div id="weaknessOtherWrap" hidden>
-        <h2 class="weakness-subhead">Other weaknesses</h2>
-        <div id="weaknessList" class="weakness-list"></div>
-      </div>
-      <div class="hint" id="weaknessHint">Only situations with at least 20 responses and 5 different hands are evaluated. Priority combines accuracy with the number of incorrect answers.</div>
-    </div>
-  </section>
-
-  <section id="tab-import" class="tab" role="tabpanel" aria-labelledby="tabBtn-import" tabindex="0">
-    <div class="panel">
-      <h2 id="importHeading" class="tab-heading" tabindex="-1">Import ranges</h2>
-      <p class="hint">Paste block or CSV ranges. Add to existing or replace everything.</p>
-      <label class="sr-only" for="importText">Range text</label>
-      <textarea id="importText" spellcheck="false" placeholder="### BTN RFI | Example&#10;Hero: BTN&#10;Spot: rfi&#10;Raise: AA, KK, AKs"></textarea>
-      <div class="row wrap">
-        <button id="importAddBtn" class="btn primary" type="button">Add to existing</button>
-        <button id="importReplaceBtn" class="btn" type="button">Replace all</button>
-      </div>
-      <div id="importStatus" class="status" role="status" aria-live="polite"></div>
-    </div>
-
-    <div class="panel">
-      <h2>Create or edit by grid</h2>
-      <div class="range-builder-layout">
-        <div class="range-builder-editor">
-          <label for="builderScenarioName">Scenario name</label>
-          <input id="builderScenarioName" type="text" autocomplete="off">
-          <div class="row wrap builder-fields">
-            <label for="builderHero">Hero</label>
-            <select id="builderHero">
-              <option value="">Auto</option>
-              <option value="UTG">UTG</option>
-              <option value="MP">MP</option>
-              <option value="CO">CO</option>
-              <option value="BTN">BTN</option>
-              <option value="SB">SB</option>
-              <option value="BB">BB</option>
-            </select>
-            <label for="builderSpot">Spot</label>
-            <select id="builderSpot">
-              <option value="">Auto</option>
-              <option value="rfi">RFI</option>
-              <option value="vs_rfi">vs RFI</option>
-              <option value="vs_3bet">vs 3-Bet</option>
-              <option value="vs_4bet">vs 4-Bet</option>
-              <option value="vs_limp">vs Limp</option>
-              <option value="squeeze">Squeeze</option>
-              <option value="vs_squeeze">vs Squeeze</option>
-            </select>
-            <label for="builderAction">Action</label>
-            <select id="builderAction">
-              <option value="Raise">Raise</option>
-              <option value="Call">Call</option>
-              <option value="3-Bet">3-Bet</option>
-              <option value="4-Bet">4-Bet</option>
-              <option value="All-in">All-in</option>
-              <option value="Squeeze">Squeeze</option>
-              <option value="Fold">Fold</option>
-            </select>
+          <div id="weaknessState" class="empty" style="display: none"></div>
+          <div id="weaknessMain" class="weakness-main" hidden></div>
+          <div id="weaknessOtherWrap" hidden>
+            <h2 class="weakness-subhead">Other weaknesses</h2>
+            <div id="weaknessList" class="weakness-list"></div>
           </div>
-          <div id="builderLegend" class="legend"></div>
-          <div class="row wrap builder-actions">
-            <button id="builderClearBtn" class="btn" type="button">Clear grid</button>
-            <button id="builderSaveBtn" class="btn primary" type="button">Save scenario</button>
-            <button id="builderTrainBtn" class="btn" type="button" disabled>Train now</button>
+          <div class="hint" id="weaknessHint">
+            Only situations with at least 20 responses and 5 different hands are evaluated. Priority
+            combines accuracy with the number of incorrect answers.
           </div>
         </div>
-        <div class="range-builder-grid-wrap">
-          <div id="builderGrid" class="grid range-builder-grid" role="grid" aria-label="Range builder grid"></div>
+      </section>
+
+      <section
+        id="tab-import"
+        class="tab"
+        role="tabpanel"
+        aria-labelledby="tabBtn-import"
+        tabindex="0"
+      >
+        <div class="panel">
+          <h2 id="importHeading" class="tab-heading" tabindex="-1">Import ranges</h2>
+          <p class="hint">Paste block or CSV ranges. Add to existing or replace everything.</p>
+          <label class="sr-only" for="importText">Range text</label>
+          <textarea
+            id="importText"
+            spellcheck="false"
+            placeholder="### BTN RFI | Example&#10;Hero: BTN&#10;Spot: rfi&#10;Raise: AA, KK, AKs"
+          ></textarea>
+          <div class="row wrap">
+            <button id="importAddBtn" class="btn primary" type="button">Add to existing</button>
+            <button id="importReplaceBtn" class="btn" type="button">Replace all</button>
+          </div>
+          <div id="importStatus" class="status" role="status" aria-live="polite"></div>
         </div>
+
+        <div class="panel">
+          <h2>Create or edit by grid</h2>
+          <div class="range-builder-layout">
+            <div class="range-builder-editor">
+              <label for="builderScenarioName">Scenario name</label>
+              <input id="builderScenarioName" type="text" autocomplete="off" />
+              <div class="row wrap builder-fields">
+                <label for="builderHero">Hero</label>
+                <select id="builderHero">
+                  <option value="">Auto</option>
+                  <option value="UTG">UTG</option>
+                  <option value="MP">MP</option>
+                  <option value="CO">CO</option>
+                  <option value="BTN">BTN</option>
+                  <option value="SB">SB</option>
+                  <option value="BB">BB</option>
+                </select>
+                <label for="builderSpot">Spot</label>
+                <select id="builderSpot">
+                  <option value="">Auto</option>
+                  <option value="rfi">RFI</option>
+                  <option value="vs_rfi">vs RFI</option>
+                  <option value="vs_3bet">vs 3-Bet</option>
+                  <option value="vs_4bet">vs 4-Bet</option>
+                  <option value="vs_limp">vs Limp</option>
+                  <option value="squeeze">Squeeze</option>
+                  <option value="vs_squeeze">vs Squeeze</option>
+                </select>
+                <label for="builderAction">Action</label>
+                <select id="builderAction">
+                  <option value="Raise">Raise</option>
+                  <option value="Call">Call</option>
+                  <option value="3-Bet">3-Bet</option>
+                  <option value="4-Bet">4-Bet</option>
+                  <option value="All-in">All-in</option>
+                  <option value="Squeeze">Squeeze</option>
+                  <option value="Fold">Fold</option>
+                </select>
+              </div>
+              <div id="builderLegend" class="legend"></div>
+              <div class="row wrap builder-actions">
+                <button id="builderClearBtn" class="btn" type="button">Clear grid</button>
+                <button id="builderSaveBtn" class="btn primary" type="button">Save scenario</button>
+                <button id="builderTrainBtn" class="btn" type="button" disabled>Train now</button>
+              </div>
+            </div>
+            <div class="range-builder-grid-wrap">
+              <div
+                id="builderGrid"
+                class="grid range-builder-grid"
+                role="grid"
+                aria-label="Range builder grid"
+              ></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>Range sets and progress</h2>
+          <div class="row wrap">
+            <button id="loadExactBtn" class="btn" type="button">Load Divisão Cobre ranges</button>
+            <button id="resetProgressBtn" class="btn danger" type="button">
+              Reset progress & stats
+            </button>
+            <button id="clearAllBtn" class="btn danger" type="button">Clear all</button>
+          </div>
+          <div class="hint">Clear all removes ranges and progress. This cannot be undone.</div>
+        </div>
+      </section>
+    </main>
+    <footer class="site-footer">
+      <a
+        class="footer-instagram"
+        href="https://www.instagram.com/lucas_tavares_81/"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        <svg class="footer-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <rect
+            x="2.6"
+            y="2.6"
+            width="18.8"
+            height="18.8"
+            rx="5.4"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+          />
+          <circle cx="12" cy="12" r="4.1" fill="none" stroke="currentColor" stroke-width="1.8" />
+          <circle cx="17.3" cy="6.7" r="1.15" fill="currentColor" />
+        </svg>
+        <span>Instagram: lucas_tavares_81</span>
+      </a>
+      <div class="footer-copy">© <span id="footerYear">2026</span> Preflop Range Trainer</div>
+      <div class="footer-discord">
+        <svg class="footer-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path
+            fill="currentColor"
+            d="M20.317 4.369a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.249a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.249.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.056 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128c.126-.094.253-.192.373-.291a.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.009c.12.099.247.198.374.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.891.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028ZM8.02 15.331c-1.182 0-2.157-1.085-2.157-2.419 0-1.333.956-2.418 2.157-2.418 1.21 0 2.176 1.094 2.157 2.418 0 1.334-.956 2.419-2.157 2.419Zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.418 2.157-2.418 1.21 0 2.176 1.094 2.157 2.418 0 1.334-.946 2.419-2.157 2.419Z"
+          />
+        </svg>
+        <span>Discord: lucastavares81</span>
       </div>
-    </div>
+    </footer>
 
-    <div class="panel">
-      <h2>Range sets and progress</h2>
-      <div class="row wrap">
-        <button id="loadExactBtn" class="btn" type="button">Load Divisão Cobre ranges</button>
-        <button id="resetProgressBtn" class="btn danger" type="button">Reset progress & stats</button>
-        <button id="clearAllBtn" class="btn danger" type="button">Clear all</button>
-      </div>
-      <div class="hint">Clear all removes ranges and progress. This cannot be undone.</div>
-    </div>
-  </section>
-
-</main>
-<footer class="site-footer">
-  <a class="footer-instagram" href="https://www.instagram.com/lucas_tavares_81/" target="_blank" rel="noopener noreferrer">
-    <svg class="footer-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <rect x="2.6" y="2.6" width="18.8" height="18.8" rx="5.4" fill="none" stroke="currentColor" stroke-width="1.8"/>
-      <circle cx="12" cy="12" r="4.1" fill="none" stroke="currentColor" stroke-width="1.8"/>
-      <circle cx="17.3" cy="6.7" r="1.15" fill="currentColor"/>
-    </svg>
-    <span>Instagram: lucas_tavares_81</span>
-  </a>
-  <div class="footer-copy">© <span id="footerYear">2026</span> Preflop Range Trainer</div>
-  <div class="footer-discord">
-    <svg class="footer-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <path fill="currentColor" d="M20.317 4.369a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.249a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.249.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.056 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128c.126-.094.253-.192.373-.291a.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.009c.12.099.247.198.374.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.891.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028ZM8.02 15.331c-1.182 0-2.157-1.085-2.157-2.419 0-1.333.956-2.418 2.157-2.418 1.21 0 2.176 1.094 2.157 2.418 0 1.334-.956 2.419-2.157 2.419Zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.418 2.157-2.418 1.21 0 2.176 1.094 2.157 2.418 0 1.334-.946 2.419-2.157 2.419Z"/>
-    </svg>
-    <span>Discord: lucastavares81</span>
-  </div>
-</footer>
-
-<script src="src/core/parser.js"></script>
-<script src="src/core/constants.js"></script>
-<script src="src/core/utils.js"></script>
-<script src="src/data/sample-ranges.js"></script>
-<script src="src/data/exact-ranges.js"></script>
-<script src="src/state/store.js"></script>
-<script src="src/domain/scenarios.js"></script>
-<script src="src/domain/table.js"></script>
-<script src="src/domain/stats.js"></script>
-<script src="src/domain/weakness.js"></script>
-<script src="src/domain/drill.js"></script>
-<script src="src/ui/colors.js"></script>
-<script src="src/ui/table.js"></script>
-<script src="src/ui/stats.js"></script>
-<script src="src/ui/weakness.js"></script>
-<script src="src/ui/ranges.js"></script>
-<script src="src/ui/drill.js"></script>
-<script src="src/ui/range-builder.js"></script>
-<script src="src/ui/io.js"></script>
-<script src="src/ui/app.js"></script>
-</body>
+    <script src="src/core/parser.js"></script>
+    <script src="src/core/constants.js"></script>
+    <script src="src/core/utils.js"></script>
+    <script src="src/data/sample-ranges.js"></script>
+    <script src="src/data/exact-ranges.js"></script>
+    <script src="src/state/store.js"></script>
+    <script src="src/domain/scenarios.js"></script>
+    <script src="src/domain/table.js"></script>
+    <script src="src/domain/stats.js"></script>
+    <script src="src/domain/weakness.js"></script>
+    <script src="src/domain/drill.js"></script>
+    <script src="src/ui/colors.js"></script>
+    <script src="src/ui/table.js"></script>
+    <script src="src/ui/stats.js"></script>
+    <script src="src/ui/weakness.js"></script>
+    <script src="src/ui/ranges.js"></script>
+    <script src="src/ui/drill.js"></script>
+    <script src="src/ui/range-builder.js"></script>
+    <script src="src/ui/io.js"></script>
+    <script src="src/ui/app.js"></script>
+  </body>
 </html>

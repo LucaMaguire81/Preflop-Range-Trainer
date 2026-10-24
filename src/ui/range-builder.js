@@ -53,9 +53,10 @@ function builderCellAriaLabel(hand, action, current) {
 function renderBuilderGrid() {
   const gridEl = document.getElementById('builderGrid');
   if (!gridEl) return;
-  const focused = document.activeElement && document.activeElement.dataset
-    ? document.activeElement.dataset.hand
-    : null;
+  const focused =
+    document.activeElement && document.activeElement.dataset
+      ? document.activeElement.dataset.hand
+      : null;
   gridEl.innerHTML = '';
   const current = builderActionSelect ? builderActionSelect.value : 'Raise';
   for (let row = 0; row < 13; row++) {
@@ -129,9 +130,13 @@ function handleBuilderCellKeydown(event, row, col, hand) {
   else if (event.key === 'ArrowRight') nextCol = Math.min(12, col + 1);
   else if (event.key === 'ArrowUp') nextRow = Math.max(0, row - 1);
   else if (event.key === 'ArrowDown') nextRow = Math.min(12, row + 1);
-  else if (event.key === 'Home') { nextRow = 0; nextCol = 0; }
-  else if (event.key === 'End') { nextRow = 12; nextCol = 12; }
-  else if (event.key === 'Enter' || event.key === ' ') {
+  else if (event.key === 'Home') {
+    nextRow = 0;
+    nextCol = 0;
+  } else if (event.key === 'End') {
+    nextRow = 12;
+    nextCol = 12;
+  } else if (event.key === 'Enter' || event.key === ' ') {
     event.preventDefault();
     toggleBuilderHand(hand);
     return;
@@ -153,8 +158,8 @@ function clearBuilderGrid() {
 function setBuilderSelectValue(id, value) {
   const el = document.getElementById(id);
   if (!el) return;
-  if (value && [...el.options].some(option => option.value === value)) el.value = value;
-  else if ([...el.options].some(option => option.value === '')) el.value = '';
+  if (value && [...el.options].some((option) => option.value === value)) el.value = value;
+  else if ([...el.options].some((option) => option.value === '')) el.value = '';
 }
 
 function prefillBuilderFromScenario() {
@@ -175,7 +180,9 @@ function prefillBuilderFromScenario() {
     for (const [hand, parts] of Object.entries(sc.mix)) {
       const assigned = builderActionForHand(hand);
       if (assigned) continue;
-      const nonFold = parts.filter(part => part.norm !== 'fold').sort((a, b) => b.weight - a.weight);
+      const nonFold = parts
+        .filter((part) => part.norm !== 'fold')
+        .sort((a, b) => b.weight - a.weight);
       if (!nonFold.length) continue;
       const action = nonFold[0].display;
       if (!builderGrid[action]) builderGrid[action] = new Set();
@@ -207,10 +214,14 @@ function saveBuiltScenario() {
   }
   const inferred = inferScenarioMeta(name);
   const existingMeta = existing ? resolveScenarioMeta(existing) : null;
-  const hero = normalizePositionValue(document.getElementById('builderHero').value) ||
-    (existingMeta && existingMeta.hero) || inferred.hero;
-  const spot = normalizeSpotValue(document.getElementById('builderSpot').value) ||
-    (existingMeta && existingMeta.spot) || inferred.spot;
+  const hero =
+    normalizePositionValue(document.getElementById('builderHero').value) ||
+    (existingMeta && existingMeta.hero) ||
+    inferred.hero;
+  const spot =
+    normalizeSpotValue(document.getElementById('builderSpot').value) ||
+    (existingMeta && existingMeta.spot) ||
+    inferred.spot;
   if (!hero || !spot) {
     setStatus('Choose a hero and a spot, or use a name that infers them.', 'bad');
     return;

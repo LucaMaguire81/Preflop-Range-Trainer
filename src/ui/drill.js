@@ -101,7 +101,8 @@ function updateDrillEmptyActions() {
   const clearFilterBtn = document.getElementById('clearFilterBtn');
   const hasScenarios = Object.keys(state.scenarios).length > 0;
   const filter = getPositionFilter();
-  const filterBlocks = hasScenarios && !drillFocus && filter !== 'all' && !getDrillScenarios().length;
+  const filterBlocks =
+    hasScenarios && !drillFocus && filter !== 'all' && !getDrillScenarios().length;
   if (exactBtn) exactBtn.hidden = hasScenarios;
   if (clearFilterBtn) clearFilterBtn.hidden = !filterBlocks;
 }
@@ -118,16 +119,20 @@ function setDrillEmptyText() {
   const emptyText = document.getElementById('drillEmptyText');
   if (!emptyText) return;
   if (drillFocus) {
-    emptyText.textContent = 'No drillable hands for the focused range. Try enabling Include fold hands or clear the focus.';
+    emptyText.textContent =
+      'No drillable hands for the focused range. Try enabling Include fold hands or clear the focus.';
     return;
   }
   const filter = getPositionFilter();
   if (!Object.keys(state.scenarios).length) {
     emptyText.textContent = 'No ranges loaded yet. Load the Divisão Cobre ranges to start.';
   } else if (!getDrillScenarios().length) {
-    emptyText.textContent = filter !== 'all'
-      ? 'No scenarios match the ' + filter + ' position filter. Choose All positions or change the filter.'
-      : 'No scenarios match the current filters.';
+    emptyText.textContent =
+      filter !== 'all'
+        ? 'No scenarios match the ' +
+          filter +
+          ' position filter. Choose All positions or change the filter.'
+        : 'No scenarios match the current filters.';
   } else {
     emptyText.textContent = 'No drillable hands match the current filters.';
   }
@@ -224,12 +229,15 @@ function renderDrillFocus() {
   if (bar) bar.hidden = !drillFocus;
   if (label) {
     label.textContent = drillFocus
-      ? drillFocus.scenarioName + (drillFocus.hands && drillFocus.hands.length ? ' · ' + drillFocus.hands.join(', ') : '')
+      ? drillFocus.scenarioName +
+        (drillFocus.hands && drillFocus.hands.length ? ' · ' + drillFocus.hands.join(', ') : '')
       : '';
   }
   if (positionFilterSelect) {
     positionFilterSelect.disabled = !!drillFocus;
-    positionFilterSelect.title = drillFocus ? 'Position filter is paused while a weakness focus is active.' : '';
+    positionFilterSelect.title = drillFocus
+      ? 'Position filter is paused while a weakness focus is active.'
+      : '';
   }
 }
 
@@ -294,8 +302,24 @@ function updateDueCount() {
   const counts = getSrsCounts(pool);
   if (sessionQueue.length) {
     const done = Math.min(sessionIndex, sessionQueue.length);
-    el.textContent = 'Session: ' + done + ' / ' + sessionQueue.length + ' · ' + counts.due + ' due / ' + counts.total + ' hands';
+    el.textContent =
+      'Session: ' +
+      done +
+      ' / ' +
+      sessionQueue.length +
+      ' · ' +
+      counts.due +
+      ' due / ' +
+      counts.total +
+      ' hands';
     return;
   }
-  el.textContent = counts.due + ' due / ' + counts.fresh + ' new / ' + counts.total + ' hands' + (counts.due === 0 ? ' · early review' : '');
+  el.textContent =
+    counts.due +
+    ' due / ' +
+    counts.fresh +
+    ' new / ' +
+    counts.total +
+    ' hands' +
+    (counts.due === 0 ? ' · early review' : '');
 }

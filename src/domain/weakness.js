@@ -18,7 +18,7 @@ function wilsonLowerBound(correct, attempts, z) {
 }
 
 function weaknessSpotLabel(spot) {
-  const group = SPOT_GROUPS.find(item => item.spot === spot);
+  const group = SPOT_GROUPS.find((item) => item.spot === spot);
   return group ? group.label : 'Other';
 }
 
@@ -88,14 +88,20 @@ function collectWeaknessStats() {
     const wrongHands = group.wrongHands.size;
     let worstHand = null;
     for (const [hand, handStats] of group.handStats) {
-      if (!worstHand || handStats.wrong > worstHand.wrong ||
-          (handStats.wrong === worstHand.wrong && handStats.attempts < worstHand.attempts)) {
+      if (
+        !worstHand ||
+        handStats.wrong > worstHand.wrong ||
+        (handStats.wrong === worstHand.wrong && handStats.attempts < worstHand.attempts)
+      ) {
         worstHand = { hand, attempts: handStats.attempts, wrong: handStats.wrong };
       }
     }
     const eligible = group.attempts >= WEAKNESS_MIN_ATTEMPTS && distinctHands >= WEAKNESS_MIN_HANDS;
-    const needsTraining = eligible && group.wrong >= WEAKNESS_MIN_WRONG &&
-      wrongHands >= WEAKNESS_MIN_WRONG_HANDS && lower < WEAKNESS_LOWER_BOUND;
+    const needsTraining =
+      eligible &&
+      group.wrong >= WEAKNESS_MIN_WRONG &&
+      wrongHands >= WEAKNESS_MIN_WRONG_HANDS &&
+      lower < WEAKNESS_LOWER_BOUND;
     const deficiency = Math.max(0, (WEAKNESS_TARGET - lower) / WEAKNESS_TARGET);
     const volume = group.wrong / (group.wrong + 8);
     const priority = needsTraining ? Math.round(100 * deficiency * volume) : 0;
@@ -113,7 +119,7 @@ function collectWeaknessStats() {
   }
 
   const weaknesses = groups
-    .filter(group => group.needsTraining)
+    .filter((group) => group.needsTraining)
     .sort((a, b) => {
       if (b.priority !== a.priority) return b.priority - a.priority;
       if (b.wrong !== a.wrong) return b.wrong - a.wrong;
@@ -121,11 +127,12 @@ function collectWeaknessStats() {
       return a.name.localeCompare(b.name);
     });
 
-  const eligible = groups.filter(group => group.eligible);
-  const closest = [...groups].sort((a, b) => {
-    if (b.attempts !== a.attempts) return b.attempts - a.attempts;
-    return b.distinctHands - a.distinctHands;
-  })[0] || null;
+  const eligible = groups.filter((group) => group.eligible);
+  const closest =
+    [...groups].sort((a, b) => {
+      if (b.attempts !== a.attempts) return b.attempts - a.attempts;
+      return b.distinctHands - a.distinctHands;
+    })[0] || null;
 
   return {
     groups,

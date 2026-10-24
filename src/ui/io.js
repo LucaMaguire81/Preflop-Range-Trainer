@@ -2,7 +2,11 @@
 
 function loadExactRanges(confirmReplace) {
   const existing = Object.keys(state.scenarios).length;
-  if (confirmReplace && existing && !confirm('Replace the current ' + existing + ' scenario(s) with the 59 Divisão Cobre charts?')) {
+  if (
+    confirmReplace &&
+    existing &&
+    !confirm('Replace the current ' + existing + ' scenario(s) with the 59 Divisão Cobre charts?')
+  ) {
     return;
   }
   let parsed;
@@ -21,7 +25,10 @@ function loadExactRanges(confirmReplace) {
   saveState();
   refreshAll();
   newSession();
-  setStatus('Loaded ' + Object.keys(parsed.scenarios).length + ' exact Divisão Cobre scenarios.', 'good');
+  setStatus(
+    'Loaded ' + Object.keys(parsed.scenarios).length + ' exact Divisão Cobre scenarios.',
+    'good',
+  );
 }
 
 function handleImport(mode) {
@@ -45,7 +52,16 @@ function handleImport(mode) {
   const incomingNames = Object.keys(parsed.scenarios);
   if (mode === 'replace') {
     const existing = Object.keys(state.scenarios).length;
-    if (existing && !confirm('Replace the current ' + existing + ' scenario(s) with ' + incomingNames.length + ' imported scenario(s)?')) {
+    if (
+      existing &&
+      !confirm(
+        'Replace the current ' +
+          existing +
+          ' scenario(s) with ' +
+          incomingNames.length +
+          ' imported scenario(s)?',
+      )
+    ) {
       return;
     }
     state.scenarios = parsed.scenarios;

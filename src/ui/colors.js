@@ -11,8 +11,10 @@ function actionColor(action) {
 function relativeLuminance(hex) {
   const clean = String(hex || '').replace('#', '');
   if (!/^[0-9a-fA-F]{6}$/.test(clean)) return 0;
-  const channels = [0, 2, 4].map(i => parseInt(clean.slice(i, i + 2), 16) / 255);
-  const linear = channels.map(c => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)));
+  const channels = [0, 2, 4].map((i) => parseInt(clean.slice(i, i + 2), 16) / 255);
+  const linear = channels.map((c) =>
+    c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4),
+  );
   return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
 }
 

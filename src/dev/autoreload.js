@@ -12,7 +12,9 @@
         return;
       }
       lastModified = next;
-    } catch (e) {}
+    } catch {
+      // Ignore reload polling errors.
+    }
     setTimeout(checkForChanges, 1500);
   }
   checkForChanges();

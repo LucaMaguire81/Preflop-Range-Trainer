@@ -16,6 +16,8 @@ npm install       # instala jsdom (test-only)
 npm run dev       # http://localhost:5173 via python3 http.server
 npm test          # node tests/regression.test.js
 npm run check     # node --check em todos os ficheiros JS
+npm run lint      # ESLint
+npm run format:check  # Prettier
 ```
 
 ## Estrutura

@@ -34,14 +34,14 @@ vírgulas têm de ser citadas.
 
 ## Metadados
 
-| Chave | Significado |
-|---|---|
-| `Hero` | Posição do jogador que está a ser treinado. |
-| `Spot` | Contexto da decisão (`rfi`, `vs_rfi`, `vs_3bet`, `vs_4bet`, `vs_limp`, `squeeze`, `vs_squeeze`). |
-| `Opener` | Primeiro jogador a entrar voluntariamente no pot; em `vs_limp` representa o limper. |
-| `Aggressor` | Último jogador a aumentar. |
-| `Caller` | Jogador que fez call antes de um squeeze, quando aplicável. |
-| `Villain` | Oponente principal; opcional. Se omitido, é inferido a partir do spot. |
+| Chave       | Significado                                                                                      |
+| ----------- | ------------------------------------------------------------------------------------------------ |
+| `Hero`      | Posição do jogador que está a ser treinado.                                                      |
+| `Spot`      | Contexto da decisão (`rfi`, `vs_rfi`, `vs_3bet`, `vs_4bet`, `vs_limp`, `squeeze`, `vs_squeeze`). |
+| `Opener`    | Primeiro jogador a entrar voluntariamente no pot; em `vs_limp` representa o limper.              |
+| `Aggressor` | Último jogador a aumentar.                                                                       |
+| `Caller`    | Jogador que fez call antes de um squeeze, quando aplicável.                                      |
+| `Villain`   | Oponente principal; opcional. Se omitido, é inferido a partir do spot.                           |
 
 `Hero` e `Spot` são os metadados mínimos para o drill funcionar. Os restantes
 ajudam a construir a mesa e podem ser inferidos pelo nome do cenário.

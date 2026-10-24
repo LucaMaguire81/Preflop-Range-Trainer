@@ -22,16 +22,16 @@ function ringDistance(from, to) {
 function buildTableState(sc) {
   const meta = resolveScenarioMeta(sc);
   const sizing = getScenarioSizing(meta);
-  const seats = POSITIONS.map(pos => ({
+  const seats = POSITIONS.map((pos) => ({
     pos,
     badge: '',
     action: '',
     hero: pos === meta.hero,
     dealer: pos === 'BTN',
-    blind: pos === 'SB' ? 'SB' : (pos === 'BB' ? 'BB' : ''),
+    blind: pos === 'SB' ? 'SB' : pos === 'BB' ? 'BB' : '',
     toAct: false,
   }));
-  const byPos = Object.fromEntries(seats.map(seat => [seat.pos, seat]));
+  const byPos = Object.fromEntries(seats.map((seat) => [seat.pos, seat]));
   const warnings = [...meta.warnings];
   let complete = true;
   let potNote = '';
@@ -148,7 +148,9 @@ function buildTableState(sc) {
       setWaitingAfter(heroIdx);
     }
   } else if (spot === 'vs_limp') {
-    const limpers = [meta.opener, meta.caller].filter(Boolean).filter((pos, index, arr) => arr.indexOf(pos) === index);
+    const limpers = [meta.opener, meta.caller]
+      .filter(Boolean)
+      .filter((pos, index, arr) => arr.indexOf(pos) === index);
     for (const pos of limpers) {
       if (pos !== hero && byPos[pos]) setBadge(pos, 'Call');
     }
@@ -163,7 +165,8 @@ function buildTableState(sc) {
     const openerIdx = POSITIONS.indexOf(opener);
     if (openerIdx === -1) warn('Opener position is unknown.');
     else if (openerIdx === heroIdx) warn('Opener and hero are the same seat.');
-    else if (openerIdx > heroIdx) warn('Opener acts after hero, so this squeeze spot is incomplete.');
+    else if (openerIdx > heroIdx)
+      warn('Opener acts after hero, so this squeeze spot is incomplete.');
 
     let caller = meta.caller;
     let callerIdx = POSITIONS.indexOf(caller);
@@ -176,10 +179,8 @@ function buildTableState(sc) {
       }
       if (candidates.length) {
         caller = candidates[Math.floor(Math.random() * candidates.length)];
-        callerIdx = POSITIONS.indexOf(caller);
       } else {
         caller = null;
-        callerIdx = -1;
         warn('No valid caller seat exists between the opener and hero.');
       }
     }
@@ -200,11 +201,16 @@ function buildTableState(sc) {
     if (villainIdx === -1) warn('Squeezer position is unknown.');
     else if (villainIdx === heroIdx) warn('Squeezer and hero are the same seat.');
 
-    const villainDistance = villainIdx !== -1 && villainIdx !== heroIdx ? ringDistance(hero, villain) : -1;
+    const villainDistance =
+      villainIdx !== -1 && villainIdx !== heroIdx ? ringDistance(hero, villain) : -1;
     let caller = meta.caller;
     let callerIdx = POSITIONS.indexOf(caller);
-    const validCaller = (index) => index !== -1 && index !== heroIdx && index !== villainIdx &&
-      villainDistance > 0 && ringDistance(hero, POSITIONS[index]) > 0 &&
+    const validCaller = (index) =>
+      index !== -1 &&
+      index !== heroIdx &&
+      index !== villainIdx &&
+      villainDistance > 0 &&
+      ringDistance(hero, POSITIONS[index]) > 0 &&
       ringDistance(hero, POSITIONS[index]) < villainDistance;
     if (!validCaller(callerIdx)) {
       const candidates = [];
@@ -214,10 +220,8 @@ function buildTableState(sc) {
       }
       if (candidates.length) {
         caller = candidates[Math.floor(Math.random() * candidates.length)];
-        callerIdx = POSITIONS.indexOf(caller);
       } else {
         caller = null;
-        callerIdx = -1;
         warn('No valid caller seat exists between hero and the squeezer.');
       }
     }

@@ -8,7 +8,7 @@ function getDrillScenarios() {
   const filter = getPositionFilter();
   const scenarios = Object.values(state.scenarios);
   if (filter === 'all') return scenarios;
-  return scenarios.filter(sc => scenarioHero(sc) === filter);
+  return scenarios.filter((sc) => scenarioHero(sc) === filter);
 }
 
 function actionHandsInScenario(sc, actionNorm) {
@@ -19,7 +19,7 @@ function actionHandsInScenario(sc, actionNorm) {
   }
   if (sc.mix) {
     for (const [hand, parts] of Object.entries(sc.mix)) {
-      if (parts.some(part => part.norm === actionNorm && part.weight > 0)) hands.add(hand);
+      if (parts.some((part) => part.norm === actionNorm && part.weight > 0)) hands.add(hand);
     }
   }
   return hands;
@@ -68,7 +68,8 @@ function threeBetRangeFor(hero, opener) {
     }
     if (source.mix) {
       for (const [hand, parts] of Object.entries(source.mix)) {
-        if (parts.some(part => actionCategory(part.display) === 'Raise' && part.weight > 0)) hands.add(hand);
+        if (parts.some((part) => actionCategory(part.display) === 'Raise' && part.weight > 0))
+          hands.add(hand);
       }
     }
   }
@@ -78,7 +79,8 @@ function threeBetRangeFor(hero, opener) {
 function priorRangeForScenario(sc) {
   const meta = resolveScenarioMeta(sc);
   if (meta.spot === 'vs_3bet' || meta.spot === 'vs_squeeze') return openingRangeForHero(meta.hero);
-  if (meta.spot === 'vs_4bet') return threeBetRangeFor(meta.hero, meta.opener || meta.aggressor || meta.villain);
+  if (meta.spot === 'vs_4bet')
+    return threeBetRangeFor(meta.hero, meta.opener || meta.aggressor || meta.villain);
   return null;
 }
 
@@ -88,19 +90,22 @@ function getPool() {
   const focusKey = drillFocus
     ? drillFocus.scenarioName + '|' + (drillFocus.hands || []).join(',')
     : '';
-  if (poolCache &&
-      poolCache.ref === state.scenarios &&
-      poolCache.includeFold === includeFold &&
-      poolCache.filter === filter &&
-      poolCache.focusKey === focusKey) {
+  if (
+    poolCache &&
+    poolCache.ref === state.scenarios &&
+    poolCache.includeFold === includeFold &&
+    poolCache.filter === filter &&
+    poolCache.focusKey === focusKey
+  ) {
     return poolCache.pool;
   }
 
   const pool = [];
   const scs = getDrillScenarios();
-  const focusHands = drillFocus && Array.isArray(drillFocus.hands) && drillFocus.hands.length
-    ? new Set(drillFocus.hands)
-    : null;
+  const focusHands =
+    drillFocus && Array.isArray(drillFocus.hands) && drillFocus.hands.length
+      ? new Set(drillFocus.hands)
+      : null;
   for (const sc of scs) {
     const available = new Set(getAvailableActions(sc));
     const priorHands = priorRangeForScenario(sc);
@@ -170,7 +175,9 @@ function selectSessionItems(pool, size, now) {
     return a.index - b.index;
   });
   if (ranked.length > 1 && ranked[0].item.key === lastKey) {
-    const swapIndex = ranked.findIndex((entry, index) => index > 0 && entry.priority === ranked[0].priority);
+    const swapIndex = ranked.findIndex(
+      (entry, index) => index > 0 && entry.priority === ranked[0].priority,
+    );
     if (swapIndex > 0) {
       const first = ranked[0];
       ranked[0] = ranked[swapIndex];
@@ -178,12 +185,15 @@ function selectSessionItems(pool, size, now) {
     }
   }
   const limit = size > 0 ? Math.min(size, ranked.length) : ranked.length;
-  return ranked.slice(0, limit).map(entry => entry.item);
+  return ranked.slice(0, limit).map((entry) => entry.item);
 }
 
 function buildSessionQueue(now) {
   const configured = state.settings && state.settings.sessionSize;
-  const size = configured === 0 || configured === 20 || configured === 50 || configured === 100 ? configured : 50;
+  const size =
+    configured === 0 || configured === 20 || configured === 50 || configured === 100
+      ? configured
+      : 50;
   return selectSessionItems(getPool(), size, now);
 }
 
@@ -191,7 +201,7 @@ function recordAnswer(sc, hand, chosenAction, now) {
   const timestamp = Number.isFinite(now) ? now : Date.now();
   const key = sc.name + '::' + hand;
   const correctParts = correctActionsFor(sc, hand);
-  const correctCategories = new Set(correctParts.map(part => actionCategory(part.display)));
+  const correctCategories = new Set(correctParts.map((part) => actionCategory(part.display)));
   const chosenCategory = actionCategory(chosenAction);
   const isCorrect = correctCategories.has(chosenCategory);
 
@@ -209,7 +219,7 @@ function recordAnswer(sc, hand, chosenAction, now) {
     progress.due = timestamp + INTERVALS[progress.box];
     session.correct++;
     session.streak++;
-    mistakes = mistakes.filter(itemKey => itemKey !== key);
+    mistakes = mistakes.filter((itemKey) => itemKey !== key);
   } else {
     progress.wrong += 1;
     progress.box = 0;

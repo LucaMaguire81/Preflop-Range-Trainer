@@ -30,9 +30,8 @@ function getScenarioSizing(meta) {
     threeBetPos = hero;
     threeBetOpener = opener;
   }
-  const threeBet = threeBetPos && threeBetOpener
-    ? (isInPosition(threeBetPos, threeBetOpener) ? 7.5 : 10)
-    : 10;
+  const threeBet =
+    threeBetPos && threeBetOpener ? (isInPosition(threeBetPos, threeBetOpener) ? 7.5 : 10) : 10;
   const fourBet = spot === 'vs_squeeze' ? 24 : 20;
   const squeeze = 11;
   const allIn = 100;
@@ -40,7 +39,7 @@ function getScenarioSizing(meta) {
   let raiseSize = openSize;
   let raiseLabel = 'Raise ' + formatBb(openSize);
   let callSize = openSize;
-  let potNote = '';
+  let potNote;
 
   if (spot === 'rfi') {
     raiseSize = openSize;
@@ -56,12 +55,26 @@ function getScenarioSizing(meta) {
     raiseSize = fourBet;
     raiseLabel = '4-Bet ' + formatBb(fourBet);
     callSize = threeBet;
-    potNote = 'Open ' + formatBb(openSize) + ' · 3-Bet ' + formatBb(threeBet) + ' · 4-Bet ' + formatBb(fourBet);
+    potNote =
+      'Open ' +
+      formatBb(openSize) +
+      ' · 3-Bet ' +
+      formatBb(threeBet) +
+      ' · 4-Bet ' +
+      formatBb(fourBet);
   } else if (spot === 'vs_4bet') {
     raiseSize = allIn;
     raiseLabel = '5-Bet All-in ' + formatBb(allIn);
     callSize = fourBet;
-    potNote = 'Open ' + formatBb(openSize) + ' · 3-Bet ' + formatBb(threeBet) + ' · 4-Bet ' + formatBb(fourBet) + ' · All-in ' + formatBb(allIn);
+    potNote =
+      'Open ' +
+      formatBb(openSize) +
+      ' · 3-Bet ' +
+      formatBb(threeBet) +
+      ' · 4-Bet ' +
+      formatBb(fourBet) +
+      ' · All-in ' +
+      formatBb(allIn);
   } else if (spot === 'vs_limp') {
     raiseSize = 4.5;
     raiseLabel = 'Raise ' + formatBb(raiseSize);
@@ -71,12 +84,26 @@ function getScenarioSizing(meta) {
     raiseSize = squeeze;
     raiseLabel = 'Squeeze ' + formatBb(squeeze);
     callSize = openSize;
-    potNote = 'Open ' + formatBb(openSize) + ' · Call ' + formatBb(openSize) + ' · Squeeze ' + formatBb(squeeze);
+    potNote =
+      'Open ' +
+      formatBb(openSize) +
+      ' · Call ' +
+      formatBb(openSize) +
+      ' · Squeeze ' +
+      formatBb(squeeze);
   } else if (spot === 'vs_squeeze') {
     raiseSize = fourBet;
     raiseLabel = '4-Bet ' + formatBb(fourBet);
     callSize = squeeze;
-    potNote = 'Open ' + formatBb(openSize) + ' · Call ' + formatBb(openSize) + ' · Squeeze ' + formatBb(squeeze) + ' · 4-Bet ' + formatBb(fourBet);
+    potNote =
+      'Open ' +
+      formatBb(openSize) +
+      ' · Call ' +
+      formatBb(openSize) +
+      ' · Squeeze ' +
+      formatBb(squeeze) +
+      ' · 4-Bet ' +
+      formatBb(fourBet);
   } else {
     potNote = '';
   }
@@ -128,7 +155,8 @@ function betAmountForBadge(badge, sizing) {
   if (norm === '4bet') return sizing.fourBet;
   if (norm === 'squeeze') return sizing.squeeze;
   if (norm === 'call') return sizing.callSize;
-  if (norm === 'allin' || norm === 'jam' || norm === 'shove' || norm === '5bet') return sizing.allIn;
+  if (norm === 'allin' || norm === 'jam' || norm === 'shove' || norm === '5bet')
+    return sizing.allIn;
   return 0;
 }
 
@@ -148,14 +176,15 @@ function getAvailableActions(sc) {
       for (const part of parts) categories.add(actionCategory(part.display));
     }
   }
-  return ACTION_ORDER.filter(action => categories.has(action));
+  return ACTION_ORDER.filter((action) => categories.has(action));
 }
 
 function actionButtonLabel(category, sc) {
   const meta = resolveScenarioMeta(sc);
   const sizing = getScenarioSizing(meta);
   if (category === 'Fold') return 'Fold';
-  if (category === 'Call') return meta.spot === 'rfi' ? 'Call' : 'Call ' + formatBb(sizing.callSize);
+  if (category === 'Call')
+    return meta.spot === 'rfi' ? 'Call' : 'Call ' + formatBb(sizing.callSize);
   if (category === 'Raise') return sizing.raiseLabel;
   if (category === 'All-in') return 'All-in ' + formatBb(sizing.allIn);
   return category;
@@ -175,7 +204,7 @@ function correctActionLabel(sc, hand) {
   const mix = handMix(sc, hand);
   if (!mix) return badgeLabel(sc.handAction[hand] || 'Fold', sizing);
   return mix
-    .map(part => badgeLabel(part.display, sizing) + ' (' + Math.round(part.weight * 100) + '%)')
+    .map((part) => badgeLabel(part.display, sizing) + ' (' + Math.round(part.weight * 100) + '%)')
     .join(' / ');
 }
 
@@ -187,7 +216,10 @@ function normalizePositionValue(value) {
 
 function normalizeSpotValue(value) {
   if (typeof value !== 'string') return null;
-  const normalized = value.trim().toLowerCase().replace(/[\s-]+/g, '_');
+  const normalized = value
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, '_');
   return VALID_SPOT_SET.has(normalized) ? normalized : null;
 }
 
@@ -210,7 +242,7 @@ function inferScenarioMeta(name) {
   const first = tokens[0].pos;
   const vsIndex = upper.search(/\bVS\b/);
   const hasVs = vsIndex !== -1;
-  const afterVs = hasVs ? ((tokens.find(t => t.index > vsIndex) || {}).pos || null) : null;
+  const afterVs = hasVs ? (tokens.find((t) => t.index > vsIndex) || {}).pos || null : null;
   const hasSqueeze = /\bSQUEEZE\b/.test(upper);
   const has4Bet = /\b4[\s-]?BET\b/.test(upper);
   const has3Bet = /\b3[\s-]?BET\b/.test(upper);
@@ -218,7 +250,7 @@ function inferScenarioMeta(name) {
   const startsWithSqueeze = new RegExp('^\\s*' + first + '\\s+SQUEEZE\\b').test(upper);
 
   if (hasSqueeze) {
-    out.spot = startsWithSqueeze ? 'squeeze' : (hasVs ? 'vs_squeeze' : 'squeeze');
+    out.spot = startsWithSqueeze ? 'squeeze' : hasVs ? 'vs_squeeze' : 'squeeze';
   } else if (has4Bet) {
     out.spot = 'vs_4bet';
   } else if (has3Bet) {
@@ -278,7 +310,8 @@ function resolveScenarioMeta(sc) {
   const inferred = inferScenarioMeta(sc && sc.name);
   const out = {};
   for (const key of ['hero', 'spot', 'opener', 'aggressor', 'caller', 'villain']) {
-    const metaValue = key === 'spot' ? normalizeSpotValue(meta[key]) : normalizePositionValue(meta[key]);
+    const metaValue =
+      key === 'spot' ? normalizeSpotValue(meta[key]) : normalizePositionValue(meta[key]);
     if (metaValue) out[key] = metaValue;
     else if (inferred[key]) out[key] = inferred[key];
   }
@@ -329,7 +362,7 @@ const SPOT_GROUPS = [
   { spot: 'vs_squeeze', label: 'vs Squeeze' },
   { spot: 'other', label: 'Other' },
 ];
-const SPOT_GROUP_SET = new Set(SPOT_GROUPS.map(group => group.spot));
+const SPOT_GROUP_SET = new Set(SPOT_GROUPS.map((group) => group.spot));
 
 function scenarioSpotGroup(sc) {
   const spot = resolveScenarioMeta(sc).spot;

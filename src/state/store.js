@@ -48,7 +48,7 @@ function defaultState() {
 function readStorage(key) {
   try {
     return localStorage.getItem(key);
-  } catch (e) {
+  } catch {
     return null;
   }
 }
@@ -59,7 +59,7 @@ function preserveCorruptValue(key, raw) {
   try {
     localStorage.setItem(backupKey, raw);
     return backupKey;
-  } catch (e) {
+  } catch {
     return null;
   }
 }
@@ -67,12 +67,15 @@ function preserveCorruptValue(key, raw) {
 function parseStoredJson(key, raw, label) {
   try {
     return JSON.parse(raw);
-  } catch (e) {
+  } catch {
     const backup = preserveCorruptValue(key, raw);
     storageLoadError = {
       type: label,
       raw,
-      message: 'Saved ' + label + ' could not be read.' +
+      message:
+        'Saved ' +
+        label +
+        ' could not be read.' +
         (backup ? ' The original value was preserved in ' + backup + '.' : '') +
         ' It was not loaded; import or clear data explicitly to continue.',
     };
@@ -81,7 +84,8 @@ function parseStoredJson(key, raw, label) {
 }
 
 function normalizeLoadedSettings(data) {
-  if (!isPlainObject(data.settings)) data.settings = { includeFold: true, positionFilter: 'all', sessionSize: 50 };
+  if (!isPlainObject(data.settings))
+    data.settings = { includeFold: true, positionFilter: 'all', sessionSize: 50 };
   if (typeof data.settings.includeFold !== 'boolean') data.settings.includeFold = true;
   if (!VALID_POSITION_SET.has(data.settings.positionFilter)) data.settings.positionFilter = 'all';
   data.settings.sessionSize = normalizeSessionSize(data.settings.sessionSize);
@@ -105,7 +109,11 @@ function loadState() {
     const data = parseStoredJson(SCENARIOS_KEY, scenariosRaw, 'ranges');
     if (!isPlainObject(data) || !isPlainObject(data.scenarios)) {
       scenariosCorrupt = true;
-      if (!storageLoadError) storageLoadError = { type: 'ranges', message: 'Saved ranges are invalid and were not loaded.' };
+      if (!storageLoadError)
+        storageLoadError = {
+          type: 'ranges',
+          message: 'Saved ranges are invalid and were not loaded.',
+        };
       return null;
     }
     data.progress = {};
@@ -124,7 +132,11 @@ function loadState() {
     const data = parseStoredJson(STORAGE_KEY, legacyRaw, 'ranges');
     if (!isPlainObject(data) || !isPlainObject(data.scenarios)) {
       scenariosCorrupt = true;
-      if (!storageLoadError) storageLoadError = { type: 'ranges', message: 'Saved ranges are invalid and were not loaded.' };
+      if (!storageLoadError)
+        storageLoadError = {
+          type: 'ranges',
+          message: 'Saved ranges are invalid and were not loaded.',
+        };
       return null;
     }
     if (!isPlainObject(data.progress)) data.progress = {};
@@ -152,27 +164,33 @@ function reportStorageFailure(message) {
 
 function saveScenariosState() {
   try {
-    localStorage.setItem(SCENARIOS_KEY, JSON.stringify({
-      version: 2,
-      scenarios: state.scenarios,
-      settings: state.settings,
-      rangeSet: state.rangeSet,
-      initialized: state.initialized,
-    }));
+    localStorage.setItem(
+      SCENARIOS_KEY,
+      JSON.stringify({
+        version: 2,
+        scenarios: state.scenarios,
+        settings: state.settings,
+        rangeSet: state.rangeSet,
+        initialized: state.initialized,
+      }),
+    );
     storageWriteFailed = false;
-  } catch (e) {
+  } catch {
     reportStorageFailure('Could not save ranges. Browser storage may be full or blocked.');
   }
 }
 
 function saveProgressNow() {
   try {
-    localStorage.setItem(PROGRESS_KEY, JSON.stringify({
-      version: 2,
-      progress: state.progress,
-    }));
+    localStorage.setItem(
+      PROGRESS_KEY,
+      JSON.stringify({
+        version: 2,
+        progress: state.progress,
+      }),
+    );
     storageWriteFailed = false;
-  } catch (e) {
+  } catch {
     reportStorageFailure('Could not save progress. Browser storage may be full or blocked.');
   }
 }
@@ -208,7 +226,8 @@ function normalizeLoadedState(data) {
     const meta = {};
     if (isPlainObject(sc.meta)) {
       for (const key of META_KEYS) {
-        const normalized = key === 'spot' ? normalizeSpotValue(sc.meta[key]) : normalizePositionValue(sc.meta[key]);
+        const normalized =
+          key === 'spot' ? normalizeSpotValue(sc.meta[key]) : normalizePositionValue(sc.meta[key]);
         if (normalized) meta[key] = normalized;
       }
     }
@@ -226,7 +245,7 @@ function normalizeLoadedState(data) {
       typeof sc.description === 'string' ? sc.description : '',
       meta,
       actions,
-      isPlainObject(sc.mix) ? sc.mix : null
+      isPlainObject(sc.mix) ? sc.mix : null,
     );
     if (!out) continue;
     scenarios[name] = out;
