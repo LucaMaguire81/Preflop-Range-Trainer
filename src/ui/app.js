@@ -4,6 +4,7 @@ function refreshAll() {
   populateSelect(rangeScenarioSelect);
   includeFoldCheckbox.checked = !!state.settings.includeFold;
   if (positionFilterSelect) positionFilterSelect.value = getPositionFilter();
+  if (sessionSizeSelect) sessionSizeSelect.value = String(state.settings.sessionSize);
   renderDrillFocus();
   renderRanges();
   renderCumulativeStats();
@@ -50,6 +51,13 @@ function wireEvents() {
     });
   }
   rangeScenarioSelect.addEventListener('change', renderRanges);
+  if (sessionSizeSelect) {
+    sessionSizeSelect.addEventListener('change', () => {
+      state.settings.sessionSize = Number(sessionSizeSelect.value);
+      saveState();
+      newSession();
+    });
+  }
   includeFoldCheckbox.addEventListener('change', () => {
     state.settings.includeFold = includeFoldCheckbox.checked;
     saveState();
@@ -128,6 +136,7 @@ function init() {
   rangeScenarioSelect = document.getElementById('rangeScenario');
   positionFilterSelect = document.getElementById('positionFilter');
   includeFoldCheckbox = document.getElementById('includeFold');
+  sessionSizeSelect = document.getElementById('sessionSize');
   importText = document.getElementById('importText');
   importStatus = document.getElementById('importStatus');
   builderActionSelect = document.getElementById('builderAction');

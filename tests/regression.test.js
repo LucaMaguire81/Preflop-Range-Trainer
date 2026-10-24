@@ -347,6 +347,7 @@ test('a session includes every eligible hand once', () => {
     state.initialized = true;
     state.settings.includeFold = false;
     state.settings.positionFilter = 'BTN';
+    state.settings.sessionSize = 0;
     newSession();
     const pool = getPool();
     const questions = sessionQueue.map(item => ({ name: item.sc.name, hand: item.hand, key: item.key }));
@@ -805,6 +806,85 @@ test('import status region is exposed to assistive technology', () => {
   })()`);
   assert.strictEqual(attrs.role, 'status');
   assert.strictEqual(attrs.live, 'polite');
+});
+
+test('recordAnswer updates SRS box and due in the domain', () => {
+  resetApp();
+  const result = page(`(() => {
+    const sc = parseInput('### Test RFI\\nHero: UTG\\nSpot: rfi\\nRaise: AA').scenarios['Test RFI'];
+    state.progress = {};
+    session = { correct: 0, wrong: 0, streak: 0, total: 0 };
+    mistakes = [];
+    const now = Date.now();
+    const correct = recordAnswer(sc, 'AA', 'Raise', now);
+    const afterCorrect = { ...state.progress[sc.name + '::AA'] };
+    const wrong = recordAnswer(sc, 'AA', 'Fold', now + 1);
+    const afterWrong = { ...state.progress[sc.name + '::AA'] };
+    return {
+      correct,
+      afterCorrect,
+      wrong,
+      afterWrong,
+      session,
+      mistakes,
+      key: sc.name + '::AA',
+    };
+  })()`);
+  assert.strictEqual(result.correct.isCorrect, true);
+  assert.strictEqual(result.afterCorrect.box, 1);
+  assert.ok(result.afterCorrect.due > Date.now());
+  assert.strictEqual(result.wrong.isCorrect, false);
+  assert.strictEqual(result.afterWrong.box, 0);
+  assert.ok(result.afterWrong.due <= Date.now() + 50);
+  assert.strictEqual(result.session.correct, 1);
+  assert.strictEqual(result.session.wrong, 1);
+  assert.ok(result.mistakes.includes(result.key));
+});
+
+test('SRS selects due and failed hands before new and future hands', () => {
+  resetApp();
+  const result = page(`(() => {
+    const parsed = parseInput('### Priority\\nHero: UTG\\nSpot: rfi\\nRaise: AA, KK, QQ, JJ');
+    state.scenarios = parsed.scenarios;
+    state.settings.includeFold = false;
+    state.settings.positionFilter = 'all';
+    const sc = state.scenarios.Priority;
+    const now = Date.now();
+    state.progress = {};
+    state.progress[sc.name + '::AA'] = { box: 0, seen: 2, correct: 1, wrong: 1, last: now - 1000, due: now - 1000 };
+    state.progress[sc.name + '::QQ'] = { box: 1, seen: 1, correct: 1, wrong: 0, last: now - 1000, due: now - 500 };
+    state.progress[sc.name + '::KK'] = { box: 3, seen: 2, correct: 2, wrong: 0, last: now - 1000, due: now + 100000 };
+    const pool = getPool();
+    const queue = selectSessionItems(pool, 4, now);
+    const counts = getSrsCounts(pool, now);
+    return { order: queue.map(item => item.hand), counts };
+  })()`);
+  assert.deepStrictEqual(result.order, ['AA', 'QQ', 'JJ', 'KK']);
+  assert.strictEqual(result.counts.due, 2);
+  assert.strictEqual(result.counts.fresh, 1);
+  assert.strictEqual(result.counts.future, 1);
+});
+
+test('session size setting limits the queue and defaults to 50', () => {
+  resetApp();
+  const result = page(`(() => {
+    const defaults = defaultState().settings.sessionSize;
+    state.scenarios = parseInput(EXACT_RANGES_TEXT).scenarios;
+    state.initialized = true;
+    state.settings.includeFold = true;
+    state.settings.positionFilter = 'all';
+    state.settings.sessionSize = 20;
+    newSession();
+    const small = sessionQueue.length;
+    state.settings.sessionSize = 0;
+    newSession();
+    const all = sessionQueue.length;
+    const pool = getPool().length;
+    return { defaults, small, all, pool };
+  })()`);
+  assert.strictEqual(result.defaults, 50);
+  assert.strictEqual(result.small, 20);
+  assert.strictEqual(result.all, result.pool);
 });
 
 let failed = 0;

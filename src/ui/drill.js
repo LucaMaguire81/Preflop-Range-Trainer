@@ -59,37 +59,9 @@ function submitAnswer(chosenAction) {
   if (answered || !current) return;
   answered = true;
 
-  const { sc, hand, key } = current;
-  const correctParts = correctActionsFor(sc, hand);
-  const correctCategories = new Set(correctParts.map(part => actionCategory(part.display)));
-  const chosenCategory = actionCategory(chosenAction);
-  const isCorrect = correctCategories.has(chosenCategory);
-
-  const p = isPlainObject(state.progress[key]) ? state.progress[key] : {};
-  p.box = Number.isFinite(p.box) ? p.box : 0;
-  p.seen = Number.isFinite(p.seen) ? p.seen : 0;
-  p.correct = Number.isFinite(p.correct) ? p.correct : 0;
-  p.wrong = Number.isFinite(p.wrong) ? p.wrong : 0;
-  p.seen += 1;
-  p.last = Date.now();
-
-  if (isCorrect) {
-    p.correct = (p.correct || 0) + 1;
-    p.box = Math.min((p.box || 0) + 1, INTERVALS.length - 1);
-    p.due = Date.now() + INTERVALS[p.box];
-    session.correct++;
-    session.streak++;
-    mistakes = mistakes.filter(k => k !== key);
-  } else {
-    p.wrong = (p.wrong || 0) + 1;
-    p.box = 0;
-    p.due = Date.now();
-    session.wrong++;
-    session.streak = 0;
-    if (!mistakes.includes(key)) mistakes.push(key);
-  }
-  session.total++;
-  state.progress[key] = p;
+  const { sc, hand } = current;
+  const result = recordAnswer(sc, hand, chosenAction);
+  const { correctCategories, chosenCategory, isCorrect } = result;
   saveState();
 
   const buttons = [...document.querySelectorAll('#qActions .action-btn')];
@@ -278,20 +250,16 @@ function updateStats() {
 function updateDueCount() {
   const el = document.getElementById('dueCount');
   if (!el) return;
-  if (sessionQueue.length) {
-    const done = Math.min(sessionIndex, sessionQueue.length);
-    el.textContent = 'Session: ' + done + ' / ' + sessionQueue.length;
-    return;
-  }
   const pool = getPool();
   if (!pool.length) {
     el.textContent = '';
     return;
   }
-  const now = Date.now();
-  const due = pool.filter(item => {
-    const p = state.progress[item.key];
-    return !p || (p.due || 0) <= now;
-  }).length;
-  el.textContent = due + ' due / ' + pool.length + ' hands' + (due === 0 ? ' · early review' : '');
+  const counts = getSrsCounts(pool);
+  if (sessionQueue.length) {
+    const done = Math.min(sessionIndex, sessionQueue.length);
+    el.textContent = 'Session: ' + done + ' / ' + sessionQueue.length + ' · ' + counts.due + ' due / ' + counts.total + ' hands';
+    return;
+  }
+  el.textContent = counts.due + ' due / ' + counts.fresh + ' new / ' + counts.total + ' hands' + (counts.due === 0 ? ' · early review' : '');
 }

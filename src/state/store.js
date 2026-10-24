@@ -13,6 +13,7 @@ let drillFocus = null;
 let rangeScenarioSelect;
 let positionFilterSelect;
 let includeFoldCheckbox;
+let sessionSizeSelect;
 let importText;
 let importStatus;
 let builderActionSelect;
@@ -23,11 +24,16 @@ function getPositionFilter() {
   const value = state && state.settings ? state.settings.positionFilter : 'all';
   return VALID_POSITION_SET.has(value) ? value : 'all';
 }
+function normalizeSessionSize(value) {
+  const size = Number(value);
+  return size === 0 || size === 20 || size === 50 || size === 100 ? size : 50;
+}
+
 function defaultState() {
   return {
     scenarios: {},
     progress: {},
-    settings: { includeFold: true, positionFilter: 'all' },
+    settings: { includeFold: true, positionFilter: 'all', sessionSize: 50 },
     rangeSet: null,
     initialized: false,
   };
@@ -40,9 +46,10 @@ function loadState() {
     const data = JSON.parse(raw);
     if (!isPlainObject(data) || !isPlainObject(data.scenarios)) return null;
     if (!isPlainObject(data.progress)) data.progress = {};
-    if (!isPlainObject(data.settings)) data.settings = { includeFold: true, positionFilter: 'all' };
+    if (!isPlainObject(data.settings)) data.settings = { includeFold: true, positionFilter: 'all', sessionSize: 50 };
     if (typeof data.settings.includeFold !== 'boolean') data.settings.includeFold = true;
     if (!VALID_POSITION_SET.has(data.settings.positionFilter)) data.settings.positionFilter = 'all';
+    data.settings.sessionSize = normalizeSessionSize(data.settings.sessionSize);
     if (typeof data.initialized !== 'boolean') {
       data.initialized = Object.keys(data.scenarios).length > 0;
     }
@@ -159,9 +166,10 @@ function normalizeLoadedState(data) {
   for (const [key, value] of Object.entries(data.progress)) {
     if (!isPlainObject(value)) delete data.progress[key];
   }
-  if (!isPlainObject(data.settings)) data.settings = { includeFold: true, positionFilter: 'all' };
+  if (!isPlainObject(data.settings)) data.settings = { includeFold: true, positionFilter: 'all', sessionSize: 50 };
   if (typeof data.settings.includeFold !== 'boolean') data.settings.includeFold = true;
   if (!VALID_POSITION_SET.has(data.settings.positionFilter)) data.settings.positionFilter = 'all';
+  data.settings.sessionSize = normalizeSessionSize(data.settings.sessionSize);
   return data;
 }
 

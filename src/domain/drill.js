@@ -83,48 +83,110 @@ function getPool() {
   return pool;
 }
 
-function buildSessionQueue() {
-  const queue = getPool().map(item => ({ sc: item.sc, hand: item.hand, key: item.key }));
-  for (let i = queue.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    const tmp = queue[i];
-    queue[i] = queue[j];
-    queue[j] = tmp;
-  }
-  return queue;
+function srsInfo(item, now) {
+  const progress = state.progress[item.key];
+  const seen = progress && Number.isFinite(progress.seen) ? Math.max(0, progress.seen) : 0;
+  const due = progress && Number.isFinite(progress.due) ? progress.due : 0;
+  const wrong = progress && Number.isFinite(progress.wrong) ? Math.max(0, progress.wrong) : 0;
+  const fresh = !progress || seen === 0;
+  const dueNow = !fresh && due <= now;
+  return {
+    progress,
+    seen,
+    due,
+    wrong,
+    fresh,
+    dueNow,
+    future: !fresh && !dueNow,
+  };
 }
 
-function pickQuestion(pool) {
-  if (!pool.length) return null;
-  const now = Date.now();
-  const byKey = new Map(pool.map(item => [item.key, item]));
+function getSrsCounts(pool, now) {
+  const time = Number.isFinite(now) ? now : Date.now();
+  const counts = { due: 0, fresh: 0, future: 0, total: pool.length };
+  for (const item of pool) {
+    const info = srsInfo(item, time);
+    if (info.dueNow) counts.due++;
+    else if (info.fresh) counts.fresh++;
+    else counts.future++;
+  }
+  return counts;
+}
 
-  if (mistakes.length && Math.random() < 0.45) {
-    const valid = mistakes.map(key => byKey.get(key)).filter(Boolean);
-    if (valid.length) {
-      let choice = valid[Math.floor(Math.random() * valid.length)];
-      if (valid.length > 1 && choice.key === lastKey) {
-        choice = valid[(valid.indexOf(choice) + 1) % valid.length];
-      }
-      mistakes = mistakes.filter(key => key !== choice.key);
-      return choice;
+function selectSessionItems(pool, size, now) {
+  const time = Number.isFinite(now) ? now : Date.now();
+  const ranked = pool.map((item, index) => {
+    const info = srsInfo(item, time);
+    let priority;
+    let failed = 0;
+    if (info.dueNow) {
+      priority = 0;
+      failed = info.wrong > 0 || (info.progress && (info.progress.box || 0) === 0) ? 0 : 1;
+    } else if (info.fresh) {
+      priority = 1;
+    } else {
+      priority = 2;
+    }
+    return { item, index, priority, failed, due: info.due };
+  });
+  ranked.sort((a, b) => {
+    if (a.priority !== b.priority) return a.priority - b.priority;
+    if (a.failed !== b.failed) return a.failed - b.failed;
+    if (a.due !== b.due) return a.due - b.due;
+    return a.index - b.index;
+  });
+  if (ranked.length > 1 && ranked[0].item.key === lastKey) {
+    const swapIndex = ranked.findIndex((entry, index) => index > 0 && entry.priority === ranked[0].priority);
+    if (swapIndex > 0) {
+      const first = ranked[0];
+      ranked[0] = ranked[swapIndex];
+      ranked[swapIndex] = first;
     }
   }
+  const limit = size > 0 ? Math.min(size, ranked.length) : ranked.length;
+  return ranked.slice(0, limit).map(entry => entry.item);
+}
 
-  const due = pool.filter(item => {
-    const p = state.progress[item.key];
-    return !p || (p.due || 0) <= now;
-  });
+function buildSessionQueue(now) {
+  const configured = state.settings && state.settings.sessionSize;
+  const size = configured === 0 || configured === 20 || configured === 50 || configured === 100 ? configured : 50;
+  return selectSessionItems(getPool(), size, now);
+}
 
-  let candidates = due;
-  if (!candidates.length) {
-    candidates = [...pool]
-      .sort((a, b) => ((state.progress[a.key] && state.progress[a.key].due) || 0) - ((state.progress[b.key] && state.progress[b.key].due) || 0))
-      .slice(0, Math.max(1, Math.ceil(pool.length * 0.25)));
+function recordAnswer(sc, hand, chosenAction, now) {
+  const timestamp = Number.isFinite(now) ? now : Date.now();
+  const key = sc.name + '::' + hand;
+  const correctParts = correctActionsFor(sc, hand);
+  const correctCategories = new Set(correctParts.map(part => actionCategory(part.display)));
+  const chosenCategory = actionCategory(chosenAction);
+  const isCorrect = correctCategories.has(chosenCategory);
+
+  const progress = isPlainObject(state.progress[key]) ? state.progress[key] : {};
+  progress.box = Number.isFinite(progress.box) ? progress.box : 0;
+  progress.seen = Number.isFinite(progress.seen) ? progress.seen : 0;
+  progress.correct = Number.isFinite(progress.correct) ? progress.correct : 0;
+  progress.wrong = Number.isFinite(progress.wrong) ? progress.wrong : 0;
+  progress.seen += 1;
+  progress.last = timestamp;
+
+  if (isCorrect) {
+    progress.correct += 1;
+    progress.box = Math.min(progress.box + 1, INTERVALS.length - 1);
+    progress.due = timestamp + INTERVALS[progress.box];
+    session.correct++;
+    session.streak++;
+    mistakes = mistakes.filter(itemKey => itemKey !== key);
+  } else {
+    progress.wrong += 1;
+    progress.box = 0;
+    progress.due = timestamp;
+    session.wrong++;
+    session.streak = 0;
+    if (!mistakes.includes(key)) mistakes.push(key);
   }
-
-  const filtered = candidates.length > 1 ? candidates.filter(item => item.key !== lastKey) : candidates;
-  return filtered[Math.floor(Math.random() * filtered.length)];
+  session.total++;
+  state.progress[key] = progress;
+  return { key, isCorrect, correctParts, correctCategories, chosenCategory, progress };
 }
 
 function makeCards(hand) {
