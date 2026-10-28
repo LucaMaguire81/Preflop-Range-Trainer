@@ -61,7 +61,46 @@ function renderQuestion() {
   answered = false;
   lastKey = current.key;
   const scenarioHeading = document.getElementById('qScenario');
-  if (scenarioHeading) scenarioHeading.focus();
+  if (scenarioHeading) scenarioHeading.focus({ preventScroll: true });
+}
+
+function scenariosMatchingSpotFilters() {
+  const position = getPositionFilter();
+  const spot = getSpotFilter();
+  return Object.values(state.scenarios)
+    .filter(
+      (sc) =>
+        (spot === 'all' || scenarioSpotGroup(sc) === spot) &&
+        (position === 'all' || scenarioHero(sc) === position),
+    )
+    .map((sc) => sc.name)
+    .sort((a, b) => a.localeCompare(b));
+}
+
+function populateScenarioFilterOptions(saveIfChanged) {
+  if (!scenarioFilterSelect) return;
+  const names = scenariosMatchingSpotFilters();
+  let selected = getScenarioFilter();
+  let reset = false;
+  if (selected !== 'all' && !names.includes(selected)) {
+    selected = 'all';
+    state.settings.scenarioFilter = 'all';
+    reset = true;
+  }
+  scenarioFilterSelect.innerHTML = '';
+  const allOption = document.createElement('option');
+  allOption.value = 'all';
+  allOption.textContent = 'All specific spots';
+  scenarioFilterSelect.appendChild(allOption);
+  for (const name of names) {
+    const option = document.createElement('option');
+    option.value = name;
+    option.textContent = name;
+    scenarioFilterSelect.appendChild(option);
+  }
+  scenarioFilterSelect.value = selected;
+  scenarioFilterSelect.disabled = !!drillFocus || names.length === 0;
+  if (reset && saveIfChanged) saveScenariosState();
 }
 
 function submitAnswer(chosenAction) {
@@ -72,6 +111,7 @@ function submitAnswer(chosenAction) {
   const result = recordAnswer(sc, hand, chosenAction);
   const { correctCategories, chosenCategory, isCorrect } = result;
   saveProgress();
+  updateStandardPracticeUI();
 
   const buttons = [...document.querySelectorAll('#qActions .action-btn')];
   for (const btn of buttons) {
@@ -90,7 +130,7 @@ function submitAnswer(chosenAction) {
     : 'Incorrect. You chose ' + chosenLabel + '. Correct: ' + correctLabel + '.';
 
   document.getElementById('nextBtn').disabled = false;
-  document.getElementById('nextBtn').focus();
+  document.getElementById('nextBtn').focus({ preventScroll: true });
   updateStats();
   updateDueCount();
   markTabDirty('stats', 'weakness');
@@ -100,17 +140,22 @@ function updateDrillEmptyActions() {
   const exactBtn = document.getElementById('emptyExactBtn');
   const clearFilterBtn = document.getElementById('clearFilterBtn');
   const hasScenarios = Object.keys(state.scenarios).length > 0;
-  const filter = getPositionFilter();
-  const filterBlocks =
-    hasScenarios && !drillFocus && filter !== 'all' && !getDrillScenarios().length;
+  const hasFilter =
+    getPositionFilter() !== 'all' || getSpotFilter() !== 'all' || getScenarioFilter() !== 'all';
+  const filterBlocks = hasScenarios && !drillFocus && hasFilter && !getDrillScenarios().length;
   if (exactBtn) exactBtn.hidden = hasScenarios;
   if (clearFilterBtn) clearFilterBtn.hidden = !filterBlocks;
 }
 
 function clearPositionFilter() {
   state.settings.positionFilter = 'all';
+  state.settings.spotFilter = 'all';
+  state.settings.scenarioFilter = 'all';
   if (positionFilterSelect) positionFilterSelect.value = 'all';
+  if (spotFilterSelect) spotFilterSelect.value = 'all';
+  populateScenarioFilterOptions(false);
   saveScenariosState();
+  exitStandardPractice();
   newSession();
 }
 
@@ -128,10 +173,8 @@ function setDrillEmptyText() {
     emptyText.textContent = 'No ranges loaded yet. Load the Divisão Cobre ranges to start.';
   } else if (!getDrillScenarios().length) {
     emptyText.textContent =
-      filter !== 'all'
-        ? 'No scenarios match the ' +
-          filter +
-          ' position filter. Choose All positions or change the filter.'
+      filter !== 'all' || getSpotFilter() !== 'all' || getScenarioFilter() !== 'all'
+        ? 'No scenarios match the current position or spot filters. Choose All positions / All spots or change the filters.'
         : 'No scenarios match the current filters.';
   } else {
     emptyText.textContent = 'No drillable hands match the current filters.';
@@ -156,7 +199,7 @@ function showSessionComplete() {
     summary.textContent = session.correct + ' / ' + total + ' correct (' + pct + '%)';
   }
   const heading = document.getElementById('sessionCompleteHeading');
-  if (heading) heading.focus();
+  if (heading) heading.focus({ preventScroll: true });
   updateDueCount();
   updateStats();
   markTabDirty('stats', 'weakness');
@@ -215,7 +258,7 @@ function showDrillStart() {
     if (questionEl) questionEl.style.display = 'none';
     if (startEl) startEl.style.display = 'block';
     const startBtn = document.getElementById('startDrillBtn');
-    if (startBtn) startBtn.focus();
+    if (startBtn) startBtn.focus({ preventScroll: true });
   }
   updateDrillEmptyActions();
   updateDueCount();
@@ -225,18 +268,43 @@ function showDrillStart() {
 function renderDrillFocus() {
   const bar = document.getElementById('drillFocusBar');
   const label = document.getElementById('drillFocusLabel');
-  if (drillFocus && !state.scenarios[drillFocus.scenarioName]) drillFocus = null;
+  if (drillFocus && Array.isArray(drillFocus.entries)) {
+    drillFocus.entries = drillFocus.entries.filter(
+      (entry) => state.scenarios[entry.scenarioName] && ALL_HAND_SET.has(entry.hand),
+    );
+    if (!drillFocus.entries.length) drillFocus = null;
+  } else if (drillFocus && !state.scenarios[drillFocus.scenarioName]) {
+    drillFocus = null;
+  }
   if (bar) bar.hidden = !drillFocus;
   if (label) {
-    label.textContent = drillFocus
-      ? drillFocus.scenarioName +
-        (drillFocus.hands && drillFocus.hands.length ? ' · ' + drillFocus.hands.join(', ') : '')
-      : '';
+    if (!drillFocus) {
+      label.textContent = '';
+    } else if (Array.isArray(drillFocus.entries)) {
+      label.textContent =
+        (drillFocus.label || 'Missed hands') + ' · ' + drillFocus.entries.length + ' hands';
+    } else {
+      label.textContent =
+        drillFocus.scenarioName +
+        (drillFocus.hands && drillFocus.hands.length ? ' · ' + drillFocus.hands.join(', ') : '');
+    }
   }
   if (positionFilterSelect) {
     positionFilterSelect.disabled = !!drillFocus;
     positionFilterSelect.title = drillFocus
       ? 'Position filter is paused while a weakness focus is active.'
+      : '';
+  }
+  if (spotFilterSelect) {
+    spotFilterSelect.disabled = !!drillFocus;
+    spotFilterSelect.title = drillFocus
+      ? 'Spot filter is paused while a weakness focus is active.'
+      : '';
+  }
+  if (scenarioFilterSelect) {
+    scenarioFilterSelect.disabled = !!drillFocus || scenarioFilterSelect.options.length <= 1;
+    scenarioFilterSelect.title = drillFocus
+      ? 'Specific spot filter is paused while a weakness focus is active.'
       : '';
   }
 }
@@ -247,8 +315,10 @@ function resetSessionState() {
   lastKey = null;
   current = null;
   answered = false;
+  invalidateDrillCaches();
   sessionQueue = buildSessionQueue();
   sessionIndex = 0;
+  updateStandardPracticeUI();
 }
 
 function newSession() {
@@ -258,7 +328,65 @@ function newSession() {
   showDrillStart();
 }
 
+function updateStandardPracticeUI() {
+  const practice =
+    state && state.practice ? state.practice : { answered: 0, reportGenerated: false };
+  const answered = Number.isFinite(practice.answered) ? Math.max(0, practice.answered) : 0;
+  const target = typeof STANDARD_PRACTICE_TARGET === 'number' ? STANDARD_PRACTICE_TARGET : 500;
+  const done = Math.min(answered, target);
+  const pct = target ? Math.round((done / target) * 100) : 0;
+  const bar = document.getElementById('practiceProgressBar');
+  if (bar) bar.style.width = pct + '%';
+  const text = document.getElementById('practiceProgressText');
+  if (text) {
+    text.textContent =
+      answered + ' / ' + target + ' hands' + (answered >= target ? ' · report unlocked' : '');
+  }
+  const reportBtn = document.getElementById('generateReportBtn');
+  if (reportBtn) reportBtn.disabled = answered < target;
+  const startBtn = document.getElementById('standardPracticeBtn');
+  if (startBtn) {
+    startBtn.textContent = standardPracticeMode
+      ? 'Restart standard practice'
+      : 'Start standard practice';
+  }
+  const status = document.getElementById('standardPracticeStatus');
+  if (status) {
+    status.textContent = standardPracticeMode
+      ? 'Standard practice active: all loaded scenarios and hands, no filters.'
+      : 'Train every loaded scenario and hand with no filters.';
+  }
+}
+
+function exitStandardPractice() {
+  if (!standardPracticeMode) return;
+  standardPracticeMode = false;
+  updateStandardPracticeUI();
+}
+
+function startStandardPractice() {
+  standardPracticeMode = true;
+  drillFocus = null;
+  resetSessionState();
+  renderDrillFocus();
+  switchTab('drill');
+  startQuestion();
+}
+
+function generatePracticeReport() {
+  const practice =
+    state && state.practice ? state.practice : { answered: 0, reportGenerated: false };
+  const answered = Number.isFinite(practice.answered) ? practice.answered : 0;
+  const target = typeof STANDARD_PRACTICE_TARGET === 'number' ? STANDARD_PRACTICE_TARGET : 500;
+  if (answered < target) return;
+  state.practice = { answered, reportGenerated: true };
+  saveProgressNow();
+  switchTab('weakness');
+  updateStandardPracticeUI();
+}
+
 function startNormalDrill() {
+  standardPracticeMode = false;
   drillFocus = null;
   resetSessionState();
   renderDrillFocus();
@@ -268,11 +396,39 @@ function startNormalDrill() {
 
 function startFocusedDrill(scenarioName, hands) {
   if (!state.scenarios[scenarioName]) return;
+  standardPracticeMode = false;
   drillFocus = {
     scenarioName,
     hands: Array.isArray(hands) && hands.length ? hands.slice() : null,
   };
   resetSessionState();
+  renderDrillFocus();
+  switchTab('drill');
+  if (!sessionQueue.length) {
+    showDrillStart();
+    return;
+  }
+  startQuestion();
+}
+
+function startMissedDrill(entries) {
+  const valid = (Array.isArray(entries) ? entries : []).filter(
+    (entry) => entry && state.scenarios[entry.scenarioName] && ALL_HAND_SET.has(entry.hand),
+  );
+  if (!valid.length) return;
+  standardPracticeMode = false;
+  const unique = [];
+  const seen = new Set();
+  for (const entry of valid) {
+    const key = entry.scenarioName + '::' + entry.hand;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    unique.push({ scenarioName: entry.scenarioName, hand: entry.hand });
+  }
+  drillFocus = { entries: unique, label: 'Missed hands' };
+  resetSessionState();
+  sessionQueue = selectSessionItems(getPool(), 0, Date.now());
+  sessionIndex = 0;
   renderDrillFocus();
   switchTab('drill');
   if (!sessionQueue.length) {

@@ -9,9 +9,12 @@ let mistakes = [];
 let sessionQueue = [];
 let sessionIndex = 0;
 let drillFocus = null;
+let standardPracticeMode = false;
 
 let rangeScenarioSelect;
 let positionFilterSelect;
+let spotFilterSelect;
+let scenarioFilterSelect;
 let includeFoldCheckbox;
 let sessionSizeSelect;
 let importText;
@@ -30,6 +33,15 @@ function getPositionFilter() {
   const value = state && state.settings ? state.settings.positionFilter : 'all';
   return VALID_POSITION_SET.has(value) ? value : 'all';
 }
+function getSpotFilter() {
+  const value = state && state.settings ? state.settings.spotFilter : 'all';
+  return typeof SPOT_GROUP_SET !== 'undefined' && SPOT_GROUP_SET.has(value) ? value : 'all';
+}
+function getScenarioFilter() {
+  const value = state && state.settings ? state.settings.scenarioFilter : 'all';
+  if (typeof value !== 'string' || !value || value === 'all') return 'all';
+  return state.scenarios && state.scenarios[value] ? value : 'all';
+}
 function normalizeSessionSize(value) {
   const size = Number(value);
   return size === 0 || size === 20 || size === 50 || size === 100 ? size : 50;
@@ -39,7 +51,14 @@ function defaultState() {
   return {
     scenarios: {},
     progress: {},
-    settings: { includeFold: true, positionFilter: 'all', sessionSize: 50 },
+    practice: { answered: 0, reportGenerated: false },
+    settings: {
+      includeFold: true,
+      positionFilter: 'all',
+      spotFilter: 'all',
+      scenarioFilter: 'all',
+      sessionSize: 50,
+    },
     rangeSet: null,
     initialized: false,
   };
@@ -83,11 +102,29 @@ function parseStoredJson(key, raw, label) {
   }
 }
 
+function normalizePractice(value) {
+  const data = isPlainObject(value) ? value : {};
+  return {
+    answered: Number.isFinite(data.answered) ? Math.max(0, Math.floor(data.answered)) : 0,
+    reportGenerated: data.reportGenerated === true,
+  };
+}
+
 function normalizeLoadedSettings(data) {
+  data.practice = normalizePractice(data.practice);
   if (!isPlainObject(data.settings))
-    data.settings = { includeFold: true, positionFilter: 'all', sessionSize: 50 };
+    data.settings = {
+      includeFold: true,
+      positionFilter: 'all',
+      spotFilter: 'all',
+      scenarioFilter: 'all',
+      sessionSize: 50,
+    };
   if (typeof data.settings.includeFold !== 'boolean') data.settings.includeFold = true;
   if (!VALID_POSITION_SET.has(data.settings.positionFilter)) data.settings.positionFilter = 'all';
+  if (typeof SPOT_GROUP_SET === 'undefined' || !SPOT_GROUP_SET.has(data.settings.spotFilter))
+    data.settings.spotFilter = 'all';
+  if (typeof data.settings.scenarioFilter !== 'string') data.settings.scenarioFilter = 'all';
   data.settings.sessionSize = normalizeSessionSize(data.settings.sessionSize);
   if (typeof data.initialized !== 'boolean') {
     data.initialized = Object.keys(data.scenarios).length > 0;
@@ -117,10 +154,12 @@ function loadState() {
       return null;
     }
     data.progress = {};
+    data.practice = undefined;
     if (progressRaw) {
       const progressData = parseStoredJson(PROGRESS_KEY, progressRaw, 'progress');
       if (progressData && isPlainObject(progressData.progress)) {
         data.progress = progressData.progress;
+        data.practice = progressData.practice;
       } else if (!progressData) {
         progressCorrupt = true;
       }
@@ -187,6 +226,7 @@ function saveProgressNow() {
       JSON.stringify({
         version: 2,
         progress: state.progress,
+        practice: state.practice,
       }),
     );
     storageWriteFailed = false;

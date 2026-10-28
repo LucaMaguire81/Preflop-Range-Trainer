@@ -99,6 +99,8 @@ function handleImport(mode) {
 function resetProgress() {
   if (!confirm('Reset all learning progress and stats? Your ranges will be kept.')) return;
   state.progress = {};
+  state.practice = { answered: 0, reportGenerated: false };
+  standardPracticeMode = false;
   saveProgressNow();
   newSession();
   markTabDirty('stats', 'weakness');
@@ -112,6 +114,7 @@ function clearEverything() {
   next.initialized = true;
   next.rangeSet = 'empty';
   state = next;
+  standardPracticeMode = false;
   invalidateScenarioCaches();
   if (importText) importText.value = '';
   clearBuilderGrid();

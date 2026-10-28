@@ -2,13 +2,28 @@
 
 function getDrillScenarios() {
   if (drillFocus) {
+    if (Array.isArray(drillFocus.entries)) {
+      const seen = new Set();
+      const scenarios = [];
+      for (const entry of drillFocus.entries) {
+        const sc = state.scenarios[entry.scenarioName];
+        if (!sc || seen.has(sc.name)) continue;
+        seen.add(sc.name);
+        scenarios.push(sc);
+      }
+      return scenarios;
+    }
     const sc = state.scenarios[drillFocus.scenarioName];
     return sc ? [sc] : [];
   }
-  const filter = getPositionFilter();
-  const scenarios = Object.values(state.scenarios);
-  if (filter === 'all') return scenarios;
-  return scenarios.filter((sc) => scenarioHero(sc) === filter);
+  const position = getPositionFilter();
+  const spot = getSpotFilter();
+  const scenarioName = getScenarioFilter();
+  let scenarios = Object.values(state.scenarios);
+  if (scenarioName !== 'all') scenarios = scenarios.filter((sc) => sc.name === scenarioName);
+  if (spot !== 'all') scenarios = scenarios.filter((sc) => scenarioSpotGroup(sc) === spot);
+  if (position !== 'all') scenarios = scenarios.filter((sc) => scenarioHero(sc) === position);
+  return scenarios;
 }
 
 function actionHandsInScenario(sc, actionNorm) {
@@ -84,24 +99,105 @@ function priorRangeForScenario(sc) {
   return null;
 }
 
+const FOCUS_FOLD_SAMPLE_RATE = 0.12;
+
+let handNeighborMap = null;
+
+function getHandNeighborMap() {
+  if (handNeighborMap) return handNeighborMap;
+  handNeighborMap = new Map();
+  for (let row = 0; row < 13; row++) {
+    for (let col = 0; col < 13; col++) {
+      const hand = handFromGrid(row, col);
+      const neighbors = [];
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          if (!dr && !dc) continue;
+          const nr = row + dr;
+          const nc = col + dc;
+          if (nr >= 0 && nr < 13 && nc >= 0 && nc < 13) neighbors.push(handFromGrid(nr, nc));
+        }
+      }
+      handNeighborMap.set(hand, neighbors);
+    }
+  }
+  return handNeighborMap;
+}
+
+function sampleHands(hands, rate) {
+  if (hands.length <= 1) return hands.slice();
+  const count = Math.max(1, Math.ceil(hands.length * rate));
+  if (count >= hands.length) return hands.slice();
+  const shuffled = hands.slice();
+  for (let i = 0; i < count; i++) {
+    const j = i + Math.floor(Math.random() * (shuffled.length - i));
+    const tmp = shuffled[i];
+    shuffled[i] = shuffled[j];
+    shuffled[j] = tmp;
+  }
+  return shuffled.slice(0, count);
+}
+
+function focusPoolHands(sc, priorHands) {
+  const coreSet = new Set(sc.inRange);
+  if (sc.mix) {
+    for (const hand of Object.keys(sc.mix)) coreSet.add(hand);
+  }
+  const core = [...coreSet].filter((hand) => !priorHands || priorHands.has(hand));
+  const coreLookup = new Set(core);
+  const foldCandidates = [];
+  for (const hand of ALL_HANDS) {
+    if (coreSet.has(hand)) continue;
+    if (priorHands && !priorHands.has(hand)) continue;
+    foldCandidates.push(hand);
+  }
+  const neighbors = getHandNeighborMap();
+  const border = [];
+  const errored = [];
+  const rest = [];
+  for (const hand of foldCandidates) {
+    const progress = state.progress ? state.progress[sc.name + '::' + hand] : null;
+    if (progress && Number.isFinite(progress.wrong) && progress.wrong > 0) {
+      errored.push(hand);
+    } else if ((neighbors.get(hand) || []).some((neighbor) => coreLookup.has(neighbor))) {
+      border.push(hand);
+    } else {
+      rest.push(hand);
+    }
+  }
+  return [...core, ...errored, ...border, ...sampleHands(rest, FOCUS_FOLD_SAMPLE_RATE)];
+}
+
 function getPool() {
-  const includeFold = !!state.settings.includeFold;
-  const filter = getPositionFilter();
+  const standard = typeof standardPracticeMode !== 'undefined' && standardPracticeMode;
+  const includeFold = standard ? true : !!state.settings.includeFold;
+  const filter = standard ? 'all' : getPositionFilter();
+  const spotFilter = standard ? 'all' : getSpotFilter();
+  const scenarioFilter = standard ? 'all' : getScenarioFilter();
   const focusKey = drillFocus
-    ? drillFocus.scenarioName + '|' + (drillFocus.hands || []).join(',')
+    ? Array.isArray(drillFocus.entries)
+      ? drillFocus.entries.map((entry) => entry.scenarioName + '::' + entry.hand).join(',')
+      : drillFocus.scenarioName + '|' + (drillFocus.hands || []).join(',')
     : '';
   if (
     poolCache &&
     poolCache.ref === state.scenarios &&
     poolCache.includeFold === includeFold &&
+    poolCache.standard === standard &&
     poolCache.filter === filter &&
+    poolCache.spotFilter === spotFilter &&
+    poolCache.scenarioFilter === scenarioFilter &&
     poolCache.focusKey === focusKey
   ) {
     return poolCache.pool;
   }
 
   const pool = [];
-  const scs = getDrillScenarios();
+  const scs = standard ? Object.values(state.scenarios) : getDrillScenarios();
+  const focusKeys =
+    drillFocus && Array.isArray(drillFocus.entries)
+      ? new Set(drillFocus.entries.map((entry) => entry.scenarioName + '::' + entry.hand))
+      : null;
   const focusHands =
     drillFocus && Array.isArray(drillFocus.hands) && drillFocus.hands.length
       ? new Set(drillFocus.hands)
@@ -109,8 +205,15 @@ function getPool() {
   for (const sc of scs) {
     const available = new Set(getAvailableActions(sc));
     const priorHands = priorRangeForScenario(sc);
-    const hands = includeFold ? ALL_HANDS : sc.inRange;
+    const coverage = standard || resolveScenarioMeta(sc).spot === 'rfi';
+    const useFocusPool = includeFold && !coverage && !drillFocus;
+    const hands = includeFold
+      ? useFocusPool
+        ? focusPoolHands(sc, priorHands)
+        : ALL_HANDS
+      : sc.inRange;
     for (const hand of hands) {
+      if (focusKeys && !focusKeys.has(sc.name + '::' + hand)) continue;
       if (focusHands && !focusHands.has(hand)) continue;
       if (priorHands && !priorHands.has(hand)) continue;
       const category = actionCategory(sc.handAction[hand] || 'Fold');
@@ -118,7 +221,16 @@ function getPool() {
       pool.push({ sc, hand, key: sc.name + '::' + hand });
     }
   }
-  poolCache = { ref: state.scenarios, includeFold, filter, focusKey, pool };
+  poolCache = {
+    ref: state.scenarios,
+    includeFold,
+    standard,
+    filter,
+    spotFilter,
+    scenarioFilter,
+    focusKey,
+    pool,
+  };
   return pool;
 }
 
@@ -154,7 +266,7 @@ function getSrsCounts(pool, now) {
 
 function selectSessionItems(pool, size, now) {
   const time = Number.isFinite(now) ? now : Date.now();
-  const ranked = pool.map((item, index) => {
+  const ranked = pool.map((item) => {
     const info = srsInfo(item, time);
     let priority;
     let failed = 0;
@@ -166,13 +278,13 @@ function selectSessionItems(pool, size, now) {
     } else {
       priority = 2;
     }
-    return { item, index, priority, failed, due: info.due };
+    return { item, priority, failed, due: info.due, tiebreak: Math.random() };
   });
   ranked.sort((a, b) => {
     if (a.priority !== b.priority) return a.priority - b.priority;
     if (a.failed !== b.failed) return a.failed - b.failed;
     if (a.due !== b.due) return a.due - b.due;
-    return a.index - b.index;
+    return a.tiebreak - b.tiebreak;
   });
   if (ranked.length > 1 && ranked[0].item.key === lastKey) {
     const swapIndex = ranked.findIndex(
@@ -230,6 +342,12 @@ function recordAnswer(sc, hand, chosenAction, now) {
   }
   session.total++;
   state.progress[key] = progress;
+  if (typeof standardPracticeMode !== 'undefined' && standardPracticeMode) {
+    const practice = state.practice || { answered: 0, reportGenerated: false };
+    practice.answered = (Number.isFinite(practice.answered) ? practice.answered : 0) + 1;
+    state.practice = practice;
+  }
+  invalidateDrillCaches();
   return { key, isCorrect, correctParts, correctCategories, chosenCategory, progress };
 }
 

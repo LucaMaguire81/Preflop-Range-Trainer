@@ -33,6 +33,35 @@ function weaknessOpponent(meta) {
   return meta.aggressor || meta.villain || meta.opener || '';
 }
 
+function collectMissedHands() {
+  const missed = [];
+  iterateProgress(({ scenarioName, hand, sc, progress, correct, wrong, seen }) => {
+    if (wrong <= 0) return;
+    const meta = resolveScenarioMeta(sc);
+    const spot = scenarioSpotGroup(sc);
+    missed.push({
+      scenarioName,
+      hand,
+      correct,
+      wrong,
+      seen,
+      last: Number.isFinite(progress.last) ? progress.last : 0,
+      spot,
+      spotLabel: weaknessSpotLabel(spot),
+      hero: meta.hero || '',
+      opponent: weaknessOpponent(meta),
+    });
+  });
+  missed.sort((a, b) => {
+    if (b.last !== a.last) return b.last - a.last;
+    if (b.wrong !== a.wrong) return b.wrong - a.wrong;
+    const byScenario = a.scenarioName.localeCompare(b.scenarioName);
+    if (byScenario) return byScenario;
+    return (HAND_ORDER.get(a.hand) || 0) - (HAND_ORDER.get(b.hand) || 0);
+  });
+  return missed;
+}
+
 function collectWeaknessStats() {
   const byScenario = new Map();
   let totalAttempts = 0;
@@ -145,5 +174,94 @@ function collectWeaknessStats() {
       wrong: totalWrong,
       accuracy: totalAttempts ? totalCorrect / totalAttempts : 0,
     },
+  };
+}
+
+const PRACTICE_REPORT_MIN_ATTEMPTS = 10;
+const PRACTICE_REPORT_CONSOLIDATED_ATTEMPTS = 20;
+const PRACTICE_REPORT_CONSOLIDATED_LOWER = 0.8;
+const PRACTICE_REPORT_STRONG_LOWER = 0.7;
+
+const PRACTICE_REPORT_MIN_HANDS = 5;
+
+function practiceReportStatus(attempts, correct, distinctHands) {
+  if (attempts < PRACTICE_REPORT_MIN_ATTEMPTS || distinctHands < PRACTICE_REPORT_MIN_HANDS)
+    return 'insufficient';
+  const lower = wilsonLowerBound(correct, attempts);
+  if (
+    attempts >= PRACTICE_REPORT_CONSOLIDATED_ATTEMPTS &&
+    lower >= PRACTICE_REPORT_CONSOLIDATED_LOWER
+  )
+    return 'consolidated';
+  if (lower >= PRACTICE_REPORT_STRONG_LOWER) return 'strong';
+  return 'improve';
+}
+
+function accumulatePracticeGroup(map, key, label, kind, group) {
+  if (!map.has(key)) {
+    map.set(key, {
+      key,
+      label,
+      kind,
+      attempts: 0,
+      correct: 0,
+      wrong: 0,
+      hands: new Set(),
+    });
+  }
+  const entry = map.get(key);
+  entry.attempts += group.attempts;
+  entry.correct += group.correct;
+  entry.wrong += group.wrong;
+  for (const hand of group.hands) entry.hands.add(hand);
+}
+
+function practiceReportEntries(map) {
+  return [...map.values()].map((entry) => {
+    const accuracy = entry.attempts ? entry.correct / entry.attempts : 0;
+    const lower = wilsonLowerBound(entry.correct, entry.attempts);
+    return {
+      key: entry.key,
+      label: entry.label,
+      kind: entry.kind,
+      attempts: entry.attempts,
+      correct: entry.correct,
+      wrong: entry.wrong,
+      distinctHands: entry.hands.size,
+      accuracy,
+      lower,
+      status: practiceReportStatus(entry.attempts, entry.correct, entry.hands.size),
+    };
+  });
+}
+
+function buildPracticeReport(stats) {
+  const byPosition = new Map();
+  const bySpot = new Map();
+  for (const group of stats.groups) {
+    if (!group.hero) continue;
+    accumulatePracticeGroup(byPosition, group.hero, group.hero, 'Position', group);
+    accumulatePracticeGroup(bySpot, group.spot, group.spotLabel, 'Spot', group);
+  }
+  const entries = [...practiceReportEntries(byPosition), ...practiceReportEntries(bySpot)];
+  const consolidated = entries
+    .filter((entry) => entry.status === 'consolidated')
+    .sort((a, b) => b.lower - a.lower || b.attempts - a.attempts || a.label.localeCompare(b.label));
+  const strong = entries
+    .filter((entry) => entry.status === 'strong')
+    .sort((a, b) => b.lower - a.lower || b.attempts - a.attempts || a.label.localeCompare(b.label));
+  const improve = entries
+    .filter((entry) => entry.status === 'improve')
+    .sort((a, b) => a.lower - b.lower || b.attempts - a.attempts || a.label.localeCompare(b.label));
+  const insufficient = entries
+    .filter((entry) => entry.status === 'insufficient')
+    .sort((a, b) => b.attempts - a.attempts || a.label.localeCompare(b.label));
+  return {
+    entries,
+    consolidated,
+    strong,
+    improve,
+    insufficient,
+    totals: stats.totals,
   };
 }

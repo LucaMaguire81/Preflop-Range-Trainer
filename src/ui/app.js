@@ -27,7 +27,10 @@ function refreshAll() {
   populateSelect(rangeScenarioSelect);
   includeFoldCheckbox.checked = !!state.settings.includeFold;
   if (positionFilterSelect) positionFilterSelect.value = getPositionFilter();
+  if (spotFilterSelect) spotFilterSelect.value = getSpotFilter();
+  populateScenarioFilterOptions(false);
   if (sessionSizeSelect) sessionSizeSelect.value = String(state.settings.sessionSize);
+  updateStandardPracticeUI();
   renderDrillFocus();
   markTabDirty('drill', 'stats', 'weakness', 'ranges', 'import');
   renderActiveTab();
@@ -84,7 +87,28 @@ function wireEvents() {
     positionFilterSelect.addEventListener('change', () => {
       const value = positionFilterSelect.value;
       state.settings.positionFilter = VALID_POSITION_SET.has(value) ? value : 'all';
+      populateScenarioFilterOptions(false);
       saveScenariosState();
+      exitStandardPractice();
+      newSession();
+    });
+  }
+  if (spotFilterSelect) {
+    spotFilterSelect.addEventListener('change', () => {
+      const value = spotFilterSelect.value;
+      state.settings.spotFilter = SPOT_GROUP_SET.has(value) ? value : 'all';
+      populateScenarioFilterOptions(false);
+      saveScenariosState();
+      exitStandardPractice();
+      newSession();
+    });
+  }
+  if (scenarioFilterSelect) {
+    scenarioFilterSelect.addEventListener('change', () => {
+      const value = scenarioFilterSelect.value;
+      state.settings.scenarioFilter = value !== 'all' && state.scenarios[value] ? value : 'all';
+      saveScenariosState();
+      exitStandardPractice();
       newSession();
     });
   }
@@ -99,10 +123,15 @@ function wireEvents() {
   includeFoldCheckbox.addEventListener('change', () => {
     state.settings.includeFold = includeFoldCheckbox.checked;
     saveScenariosState();
+    exitStandardPractice();
     newSession();
   });
 
   document.getElementById('newSessionBtn').addEventListener('click', newSession);
+  const standardPracticeBtn = document.getElementById('standardPracticeBtn');
+  if (standardPracticeBtn) standardPracticeBtn.addEventListener('click', startStandardPractice);
+  const generateReportBtn = document.getElementById('generateReportBtn');
+  if (generateReportBtn) generateReportBtn.addEventListener('click', generatePracticeReport);
   document.getElementById('startDrillBtn').addEventListener('click', startQuestion);
   document.getElementById('completeNewSessionBtn').addEventListener('click', newSession);
   document.getElementById('nextBtn').addEventListener('click', startQuestion);
@@ -144,6 +173,16 @@ function wireEvents() {
           trainBtn.dataset.weaknessTrain,
           trainBtn.dataset.weaknessHand ? [trainBtn.dataset.weaknessHand] : null,
         );
+        return;
+      }
+      const missedAllBtn = event.target.closest('[data-missed-repeat-all]');
+      if (missedAllBtn) {
+        startMissedDrill(collectMissedHands());
+        return;
+      }
+      const missedBtn = event.target.closest('[data-missed-scenario]');
+      if (missedBtn) {
+        startFocusedDrill(missedBtn.dataset.missedScenario, [missedBtn.dataset.missedHand]);
         return;
       }
       if (event.target.closest('[data-weakness-start-drill]')) startNormalDrill();
@@ -189,6 +228,8 @@ function loadDevAutoreload() {
 function init() {
   rangeScenarioSelect = document.getElementById('rangeScenario');
   positionFilterSelect = document.getElementById('positionFilter');
+  spotFilterSelect = document.getElementById('spotFilter');
+  scenarioFilterSelect = document.getElementById('scenarioFilter');
   includeFoldCheckbox = document.getElementById('includeFold');
   sessionSizeSelect = document.getElementById('sessionSize');
   importText = document.getElementById('importText');

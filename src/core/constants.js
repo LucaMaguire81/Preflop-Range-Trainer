@@ -33,6 +33,7 @@ const PLAYER_NAMES = [
   'Sofia',
   'Tiago',
 ];
+const STANDARD_PRACTICE_TARGET = 500;
 const STORAGE_KEY = 'preflopRangeTrainer.v1';
 const SCENARIOS_KEY = 'preflopRangeTrainer.scenarios.v1';
 const PROGRESS_KEY = 'preflopRangeTrainer.progress.v1';

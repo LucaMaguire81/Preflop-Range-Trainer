@@ -93,7 +93,26 @@
                 <option value="SB">SB</option>
                 <option value="BB">BB</option>
               </select>
-              <label style="display: flex; align-items: center; gap: 7px; cursor: pointer">
+              <label for="spotFilter">Spot</label>
+              <select id="spotFilter">
+                <option value="all">All spots</option>
+                <option value="rfi">RFI (Open)</option>
+                <option value="vs_rfi">vs RFI</option>
+                <option value="vs_3bet">vs 3-Bet</option>
+                <option value="vs_4bet">vs 4-Bet</option>
+                <option value="vs_limp">vs Limp</option>
+                <option value="squeeze">Squeeze</option>
+                <option value="vs_squeeze">vs Squeeze</option>
+                <option value="other">Other</option>
+              </select>
+              <label for="scenarioFilter">Specific spot</label>
+              <select id="scenarioFilter">
+                <option value="all">All specific spots</option>
+              </select>
+              <label
+                style="display: flex; align-items: center; gap: 7px; cursor: pointer"
+                title="RFI spots drill every fold hand. Other spots drill all playable and mixed hands, plus missed, border and sampled folds."
+              >
                 <input type="checkbox" id="includeFold" checked />
                 Include fold hands
               </label>
@@ -116,6 +135,29 @@
               <div class="stat"><b id="statStreak">0</b><span>Streak</span></div>
             </div>
             <div class="hint" id="dueCount" role="status" aria-live="polite"></div>
+          </div>
+        </div>
+
+        <div class="panel" id="standardPracticePanel">
+          <div class="row between">
+            <div>
+              <div class="practice-title">Standard practice</div>
+              <div class="hint" id="standardPracticeStatus">
+                Train every loaded scenario and hand with no filters.
+              </div>
+            </div>
+            <div class="row wrap">
+              <button id="standardPracticeBtn" class="btn primary" type="button">
+                Start standard practice
+              </button>
+              <button id="generateReportBtn" class="btn" type="button" disabled>
+                Generate report
+              </button>
+            </div>
+          </div>
+          <div class="practice-progress">
+            <div class="weakness-bar"><i id="practiceProgressBar" style="width: 0%"></i></div>
+            <div class="hint" id="practiceProgressText">0 / 500 hands</div>
           </div>
         </div>
 
@@ -181,12 +223,14 @@
               ></div>
               <div id="tableA11ySummary" class="sr-only"></div>
             </div>
-            <div class="actions" id="qActions"></div>
+            <div class="actions-row">
+              <div class="actions" id="qActions"></div>
+              <div class="next-wrap">
+                <button id="nextBtn" class="btn primary" disabled>Next hand</button>
+              </div>
+            </div>
             <div id="actionHint" class="hint" hidden></div>
             <div class="feedback" id="qFeedback" aria-live="polite"></div>
-            <div class="next-wrap">
-              <button id="nextBtn" class="btn primary" disabled>Next hand</button>
-            </div>
           </div>
         </div>
       </section>
@@ -283,11 +327,22 @@
             <div class="stat"><b id="weaknessAccuracy">N/A</b><span>Global accuracy</span></div>
             <div class="stat"><b id="weaknessAttempts">0</b><span>Responses analyzed</span></div>
           </div>
+          <div id="practiceReport" class="practice-report" hidden></div>
           <div id="weaknessState" class="empty" style="display: none"></div>
           <div id="weaknessMain" class="weakness-main" hidden></div>
           <div id="weaknessOtherWrap" hidden>
             <h2 class="weakness-subhead">Other weaknesses</h2>
             <div id="weaknessList" class="weakness-list"></div>
+          </div>
+          <div id="weaknessMissedWrap" hidden>
+            <div class="row between">
+              <h2 class="weakness-subhead">Missed hands</h2>
+              <button id="repeatMissedBtn" class="btn primary" type="button" data-missed-repeat-all>
+                Repeat all missed
+              </button>
+            </div>
+            <div class="hint" id="weaknessMissedHint"></div>
+            <div id="weaknessMissedList" class="missed-list"></div>
           </div>
           <div class="hint" id="weaknessHint">
             Only situations with at least 20 responses and 5 different hands are evaluated. Priority

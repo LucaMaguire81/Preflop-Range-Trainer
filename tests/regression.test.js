@@ -435,6 +435,41 @@ test('position-only filter restricts drill scenarios and pool to that hero', () 
   assert.ok(result.allCount > result.btnScenarios.length);
 });
 
+test('spot and specific spot filters restrict the drill pool', () => {
+  const result = page(`(() => {
+    state.scenarios = parseInput(EXACT_RANGES_TEXT).scenarios;
+    state.settings.positionFilter = 'all';
+    state.settings.spotFilter = 'vs_rfi';
+    state.settings.scenarioFilter = 'all';
+    const spotGroups = [...new Set(getDrillScenarios().map(sc => scenarioSpotGroup(sc)))];
+    const spotPool = [...new Set(getPool().map(item => scenarioSpotGroup(item.sc)))];
+    state.settings.spotFilter = 'vs_3bet';
+    state.settings.scenarioFilter = 'UTG vs MP 3-Bet';
+    const specific = getDrillScenarios().map(sc => sc.name);
+    const specificPool = [...new Set(getPool().map(item => item.sc.name))];
+    state.settings.spotFilter = 'rfi';
+    state.settings.scenarioFilter = 'all';
+    populateScenarioFilterOptions(false);
+    const optionValues = [...document.getElementById('scenarioFilter').options]
+      .map(option => option.value)
+      .filter(value => value !== 'all');
+    return {
+      spotGroups,
+      spotPool,
+      specific,
+      specificPool,
+      optionValues,
+      allRfi: optionValues.every(name => scenarioSpotGroup(state.scenarios[name]) === 'rfi'),
+    };
+  })()`);
+  assert.deepStrictEqual(result.spotGroups, ['vs_rfi']);
+  assert.deepStrictEqual(result.spotPool, ['vs_rfi']);
+  assert.deepStrictEqual(result.specific, ['UTG vs MP 3-Bet']);
+  assert.deepStrictEqual(result.specificPool, ['UTG vs MP 3-Bet']);
+  assert.ok(result.optionValues.length > 0);
+  assert.strictEqual(result.allRfi, true);
+});
+
 test('Weakness Hunter requires enough sample before naming a weakness', () => {
   const result = page(`(() => {
     state.scenarios = parseInput(EXACT_RANGES_TEXT).scenarios;
@@ -529,6 +564,63 @@ test('Train this weakness focuses the existing drill on that scenario', () => {
   assert.strictEqual(result.positionDisabled, true);
   assert.strictEqual(result.cleared, true);
   assert.strictEqual(result.positionEnabled, true);
+});
+
+test('Weakness Hunter lists every missed hand from saved progress', () => {
+  const result = page(`(() => {
+    state.scenarios = parseInput(SAMPLE_TEXT).scenarios;
+    state.initialized = true;
+    state.progress = {
+      'MP RFI::AA': { box: 0, seen: 3, correct: 2, wrong: 1, last: 100, due: 0 },
+      'BTN RFI::KK': { box: 0, seen: 2, correct: 0, wrong: 2, last: 200, due: 0 },
+      'CO RFI::QQ': { box: 2, seen: 2, correct: 2, wrong: 0, last: 300, due: 0 },
+    };
+    const missed = collectMissedHands();
+    renderWeaknessHunter();
+    const listText = document.getElementById('weaknessMissedList').textContent;
+    return {
+      hands: missed.map(item => item.hand),
+      scenarios: missed.map(item => item.scenarioName),
+      wrapHidden: document.getElementById('weaknessMissedWrap').hidden,
+      repeatText: document.getElementById('repeatMissedBtn').textContent,
+      listText,
+    };
+  })()`);
+  assert.deepStrictEqual(result.hands, ['KK', 'AA']);
+  assert.deepStrictEqual(result.scenarios, ['BTN RFI', 'MP RFI']);
+  assert.strictEqual(result.wrapHidden, false);
+  assert.ok(result.repeatText.includes('(2)'));
+  assert.ok(result.listText.includes('AA') && result.listText.includes('KK'));
+  assert.ok(!result.listText.includes('QQ'));
+});
+
+test('Repeat all missed drills only the saved missed hands', () => {
+  const result = page(`(() => {
+    state.scenarios = parseInput(SAMPLE_TEXT).scenarios;
+    state.initialized = true;
+    state.progress = {
+      'MP RFI::AA': { box: 0, seen: 3, correct: 2, wrong: 1, last: 100, due: 0 },
+      'BTN RFI::KK': { box: 0, seen: 2, correct: 0, wrong: 2, last: 200, due: 0 },
+      'CO RFI::QQ': { box: 2, seen: 2, correct: 2, wrong: 0, last: 300, due: 0 },
+    };
+    const missed = collectMissedHands();
+    startMissedDrill(missed);
+    const queueKeys = sessionQueue.map(item => item.key);
+    return {
+      entries: drillFocus.entries.length,
+      queueKeys,
+      onlyMissed: queueKeys.every(key => ['MP RFI::AA', 'BTN RFI::KK'].includes(key)),
+      questionVisible: document.getElementById('question').style.display,
+      focusBarHidden: document.getElementById('drillFocusBar').hidden,
+      focusLabel: document.getElementById('drillFocusLabel').textContent,
+    };
+  })()`);
+  assert.strictEqual(result.entries, 2);
+  assert.deepStrictEqual(result.queueKeys.sort(), ['BTN RFI::KK', 'MP RFI::AA']);
+  assert.strictEqual(result.onlyMissed, true);
+  assert.strictEqual(result.questionVisible, 'block');
+  assert.strictEqual(result.focusBarHidden, false);
+  assert.ok(result.focusLabel.includes('Missed hands'));
 });
 
 test('vs_4bet exposes a single all-in action and evaluates it as correct', () => {
@@ -911,6 +1003,48 @@ test('session size setting limits the queue and defaults to 50', () => {
   assert.strictEqual(result.defaults, 50);
   assert.strictEqual(result.small, 20);
   assert.strictEqual(result.all, result.pool);
+});
+
+test('RFI drills keep full fold coverage while other spots sample folds', () => {
+  resetApp();
+  const result = page(`(() => {
+    state.settings.positionFilter = 'all';
+    state.settings.spotFilter = 'all';
+    state.settings.scenarioFilter = 'all';
+    state.settings.includeFold = true;
+    state.scenarios = parseInput('### UTG RFI\\nHero: UTG\\nSpot: rfi\\nRaise: AA, KK, QQ').scenarios;
+    const rfi = getPool();
+    state.scenarios = parseInput('### BTN vs UTG\\nHero: BTN\\nSpot: vs_rfi\\nOpener: UTG\\n3-Bet: AA, KK\\nCall: QQ, JJ').scenarios;
+    const focus = getPool().map(item => item.hand);
+    return {
+      rfiSize: rfi.length,
+      focusSize: focus.length,
+      core: ['AA', 'KK', 'QQ', 'JJ'].every(hand => focus.includes(hand)),
+      border: focus.includes('AKo') && focus.includes('KQo'),
+      trivialFold: focus.includes('72o'),
+    };
+  })()`);
+  assert.strictEqual(result.rfiSize, 169);
+  assert.ok(result.focusSize < 169);
+  assert.strictEqual(result.core, true);
+  assert.strictEqual(result.border, true);
+  assert.strictEqual(result.trivialFold, false);
+});
+
+test('focus drills always include previously missed folds', () => {
+  resetApp();
+  const result = page(`(() => {
+    state.settings.positionFilter = 'all';
+    state.settings.spotFilter = 'all';
+    state.settings.scenarioFilter = 'all';
+    state.settings.includeFold = true;
+    state.scenarios = parseInput('### BTN vs UTG\\nHero: BTN\\nSpot: vs_rfi\\nOpener: UTG\\n3-Bet: AA\\nCall: KK').scenarios;
+    state.progress = { 'BTN vs UTG::72o': { box: 0, seen: 1, correct: 0, wrong: 1, last: 1, due: 0 } };
+    invalidateDrillCaches();
+    const hands = getPool().map(item => item.hand);
+    return { hasMissedFold: hands.includes('72o') };
+  })()`);
+  assert.strictEqual(result.hasMissedFold, true);
 });
 
 test('ranges and progress are stored in separate localStorage keys', () => {
@@ -1377,6 +1511,102 @@ test('weakness training can focus the worst hand', () => {
   assert.ok(result.hand && ['AA', 'KK', 'QQ', 'JJ', 'TT'].includes(result.hand), result.hand);
   assert.deepStrictEqual(result.focusHands, [result.hand]);
   assert.strictEqual(result.queueMatches, true);
+});
+
+test('standard practice ignores filters and covers every scenario and hand', () => {
+  resetApp();
+  const result = page(`(() => {
+    state.scenarios = parseInput(EXACT_RANGES_TEXT).scenarios;
+    state.settings.positionFilter = 'BTN';
+    state.settings.spotFilter = 'rfi';
+    state.settings.includeFold = false;
+    state.settings.sessionSize = 0;
+    refreshAll();
+    startStandardPractice();
+    const names = [...new Set(sessionQueue.map(item => item.sc.name))];
+    return {
+      standard: standardPracticeMode,
+      scenarioCount: names.length,
+      utgHands: sessionQueue.filter(item => item.sc.name === 'UTG RFI').length,
+      total: sessionQueue.length,
+      pool: getPool().length,
+    };
+  })()`);
+  assert.strictEqual(result.standard, true);
+  assert.ok(result.scenarioCount > 1);
+  assert.strictEqual(result.utgHands, 169);
+  assert.strictEqual(result.total, result.pool);
+});
+
+test('practice report requires 500 standard hands before it opens', () => {
+  resetApp();
+  const result = page(`(() => {
+    state.scenarios = parseInput('### UTG RFI\\nHero: UTG\\nSpot: rfi\\nRaise: AA, KK').scenarios;
+    state.practice = { answered: 499, reportGenerated: false };
+    refreshAll();
+    const disabledAt499 = document.getElementById('generateReportBtn').disabled;
+    generatePracticeReport();
+    const generatedAt499 = state.practice.reportGenerated;
+    state.practice.answered = 500;
+    updateStandardPracticeUI();
+    const disabledAt500 = document.getElementById('generateReportBtn').disabled;
+    generatePracticeReport();
+    return {
+      disabledAt499,
+      generatedAt499,
+      disabledAt500,
+      generatedAt500: state.practice.reportGenerated,
+      weaknessActive: document.getElementById('tab-weakness').classList.contains('active'),
+      reportHidden: document.getElementById('practiceReport').hidden,
+    };
+  })()`);
+  assert.strictEqual(result.disabledAt499, true);
+  assert.strictEqual(result.generatedAt499, false);
+  assert.strictEqual(result.disabledAt500, false);
+  assert.strictEqual(result.generatedAt500, true);
+  assert.strictEqual(result.weaknessActive, true);
+  assert.strictEqual(result.reportHidden, false);
+});
+
+test('standard practice answers increment and persist the 500-hand counter', () => {
+  resetApp();
+  const result = page(`(() => {
+    state.scenarios = parseInput('### UTG RFI\\nHero: UTG\\nSpot: rfi\\nRaise: AA').scenarios;
+    state.progress = {};
+    state.practice = { answered: 0, reportGenerated: false };
+    const sc = state.scenarios['UTG RFI'];
+    standardPracticeMode = true;
+    recordAnswer(sc, 'AA', 'Raise');
+    standardPracticeMode = false;
+    recordAnswer(sc, 'AA', 'Raise');
+    saveProgressNow();
+    const stored = JSON.parse(localStorage.getItem('preflopRangeTrainer.progress.v1'));
+    return { answered: state.practice.answered, stored: stored.practice.answered };
+  })()`);
+  assert.strictEqual(result.answered, 1);
+  assert.strictEqual(result.stored, 1);
+});
+
+test('practice report identifies consolidated and weak positions', () => {
+  resetApp();
+  const result = page(`(() => {
+    state.scenarios = parseInput(
+      '### UTG RFI\\nHero: UTG\\nSpot: rfi\\nRaise: AA, KK, QQ, JJ, TT, 99\\n' +
+      '### BTN RFI\\nHero: BTN\\nSpot: rfi\\nRaise: AA, KK, QQ, JJ, TT, 99',
+    ).scenarios;
+    state.progress = {};
+    for (const hand of ['AA', 'KK', 'QQ', 'JJ', 'TT', '99']) {
+      state.progress['UTG RFI::' + hand] = { box: 1, seen: 5, correct: 5, wrong: 0, last: 1, due: 2 };
+      state.progress['BTN RFI::' + hand] = { box: 0, seen: 5, correct: 2, wrong: 3, last: 1, due: 2 };
+    }
+    const report = buildPracticeReport(collectWeaknessStats());
+    return {
+      consolidated: report.consolidated.map(entry => entry.label),
+      improve: report.improve.map(entry => entry.label),
+    };
+  })()`);
+  assert.ok(result.consolidated.includes('UTG'), result.consolidated.join(','));
+  assert.ok(result.improve.includes('BTN'), result.improve.join(','));
 });
 
 let failed = 0;

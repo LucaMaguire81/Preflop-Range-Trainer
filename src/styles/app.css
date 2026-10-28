@@ -249,6 +249,9 @@ button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+#scenarioFilter {
+  max-width: 260px;
+}
 button {
   font-family: inherit;
 }
@@ -308,17 +311,19 @@ button {
 .question-head {
   text-align: center;
   padding: 4px 0 0;
+  min-height: 58px;
 }
 .scenario-name {
   color: var(--accent);
   font-weight: 700;
   font-size: 15px;
+  min-height: 20px;
 }
 .scenario-desc {
   color: var(--muted);
   font-size: 12px;
   margin-top: 3px;
-  min-height: 16px;
+  min-height: 34px;
 }
 .cards {
   display: flex;
@@ -349,12 +354,30 @@ button {
   letter-spacing: 0.12em;
   margin-top: 2px;
 }
+.actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  justify-content: center;
+  align-items: center;
+  margin-top: 20px;
+  min-height: 48px;
+}
 .actions {
   display: flex;
   flex-wrap: wrap;
   gap: 18px;
   justify-content: center;
-  margin-top: 20px;
+  align-items: center;
+  min-height: 48px;
+}
+.actions-row .next-wrap {
+  margin-top: 0;
+}
+.actions-row .next-wrap .btn {
+  min-height: 46px;
+  padding: 12px 18px;
+  font-weight: 700;
 }
 .action-btn {
   background: var(--action-color, #37474f);
@@ -420,7 +443,7 @@ button {
   content: '✗';
 }
 .feedback {
-  min-height: 26px;
+  min-height: 44px;
   text-align: center;
   margin-top: 18px;
   font-weight: 700;
@@ -1059,6 +1082,88 @@ input[type='color'] {
   border: 0;
 }
 
+/* Standard practice */
+.practice-title {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text);
+  margin-bottom: 4px;
+}
+.practice-progress {
+  margin-top: 14px;
+}
+.practice-progress .weakness-bar {
+  margin-top: 0;
+}
+.practice-progress .weakness-bar > i {
+  background: linear-gradient(90deg, var(--accent), var(--good));
+}
+.practice-report {
+  margin-top: 18px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--good);
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.03), transparent), var(--panel-2);
+}
+.practice-report .report-head {
+  align-items: center;
+}
+.practice-report .report-head h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.practice-report-section {
+  margin-top: 16px;
+}
+.practice-report-section .weakness-subhead {
+  margin-top: 0;
+}
+.practice-report-section.consolidated .weakness-subhead {
+  color: var(--good);
+}
+.practice-report-section.strong .weakness-subhead {
+  color: var(--accent);
+}
+.practice-report-section.improve .weakness-subhead {
+  color: var(--bad);
+}
+.practice-report-section.insufficient .weakness-subhead {
+  color: var(--muted);
+}
+.report-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.02);
+  margin-top: 8px;
+}
+.report-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+}
+.report-accuracy {
+  text-align: right;
+  flex: 0 0 auto;
+}
+.report-accuracy b {
+  display: block;
+  font-size: 16px;
+  line-height: 1.1;
+  color: var(--text);
+}
+.report-accuracy span {
+  color: var(--muted);
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
 /* Weakness Hunter */
 .focus-bar {
   display: flex;
@@ -1174,6 +1279,41 @@ input[type='color'] {
 .weakness-list {
   display: grid;
   gap: 10px;
+}
+.missed-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+  max-height: 460px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.missed-item {
+  display: grid;
+  grid-template-columns: minmax(52px, auto) minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+.missed-hand {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--accent);
+  letter-spacing: 0.03em;
+}
+.missed-info {
+  min-width: 0;
+}
+.missed-scenario {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+}
+.missed-item .weakness-meta {
+  margin-top: 2px;
 }
 .weakness-item {
   display: grid;

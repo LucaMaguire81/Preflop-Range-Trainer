@@ -139,6 +139,162 @@ function weaknessStateHtml(message) {
   );
 }
 
+function missedHandHtml(item) {
+  const opponent = item.opponent ? ' · vs ' + escapeHtml(item.opponent) : '';
+  return (
+    '<div class="missed-item">' +
+    '<div class="missed-hand">' +
+    escapeHtml(item.hand) +
+    '</div>' +
+    '<div class="missed-info">' +
+    '<div class="missed-scenario">' +
+    escapeHtml(item.scenarioName) +
+    '</div>' +
+    '<div class="weakness-meta">' +
+    escapeHtml(item.spotLabel) +
+    ' · Hero ' +
+    escapeHtml(item.hero) +
+    opponent +
+    '</div>' +
+    '<div class="weakness-meta">' +
+    item.wrong +
+    ' incorrect in ' +
+    item.seen +
+    ' ' +
+    (item.seen === 1 ? 'response' : 'responses') +
+    '</div>' +
+    '</div>' +
+    '<button class="btn" type="button" data-missed-scenario="' +
+    escapeHtml(item.scenarioName) +
+    '" data-missed-hand="' +
+    escapeHtml(item.hand) +
+    '" aria-label="Repeat ' +
+    escapeHtml(item.hand) +
+    ' in ' +
+    escapeHtml(item.scenarioName) +
+    '">Repeat</button>' +
+    '</div>'
+  );
+}
+
+function renderMissedHands(missed) {
+  const wrap = document.getElementById('weaknessMissedWrap');
+  const list = document.getElementById('weaknessMissedList');
+  const hint = document.getElementById('weaknessMissedHint');
+  const repeatBtn = document.getElementById('repeatMissedBtn');
+  if (!wrap) return;
+  wrap.hidden = missed.length === 0;
+  if (!missed.length) {
+    if (list) list.innerHTML = '';
+    return;
+  }
+  if (hint) {
+    hint.textContent =
+      'Every hand you answered incorrectly is kept here, even after a session ends. Repeat one hand or all of them without losing your saved history.';
+  }
+  if (repeatBtn) {
+    repeatBtn.textContent = 'Repeat all missed (' + missed.length + ')';
+    repeatBtn.disabled = false;
+  }
+  if (list) list.innerHTML = missed.map(missedHandHtml).join('');
+}
+
+function practiceReportEntryHtml(entry) {
+  return (
+    '<div class="report-row">' +
+    '<div>' +
+    '<div class="report-label">' +
+    escapeHtml(entry.label) +
+    '</div>' +
+    '<div class="weakness-meta">' +
+    escapeHtml(entry.kind) +
+    ' · ' +
+    entry.attempts +
+    ' responses · ' +
+    entry.distinctHands +
+    ' hands</div>' +
+    '</div>' +
+    '<div class="report-accuracy"><b>' +
+    Math.round(entry.accuracy * 100) +
+    '%</b><span>accuracy</span></div>' +
+    '</div>'
+  );
+}
+
+function practiceReportSection(title, entries, emptyText, className) {
+  const body = entries.length
+    ? entries.map(practiceReportEntryHtml).join('')
+    : '<div class="weakness-meta">' + emptyText + '</div>';
+  return (
+    '<div class="practice-report-section ' +
+    className +
+    '">' +
+    '<div class="weakness-subhead">' +
+    title +
+    '</div>' +
+    body +
+    '</div>'
+  );
+}
+
+function renderPracticeReport(stats) {
+  const wrap = document.getElementById('practiceReport');
+  if (!wrap) return;
+  const practice = state && state.practice ? state.practice : null;
+  if (!practice || !practice.reportGenerated) {
+    wrap.hidden = true;
+    wrap.innerHTML = '';
+    return;
+  }
+  const report = buildPracticeReport(stats || collectWeaknessStats());
+  const accuracy = report.totals.attempts ? Math.round(report.totals.accuracy * 100) + '%' : 'N/A';
+  wrap.hidden = false;
+  wrap.innerHTML =
+    '<div class="row between report-head">' +
+    '<h2 id="practiceReportHeading" tabindex="-1">Standard practice report</h2>' +
+    '<span class="weakness-badge ok">Unlocked</span>' +
+    '</div>' +
+    '<div class="weakness-meta">Aggregated by position and spot from your saved practice answers.</div>' +
+    '<div class="weakness-metrics">' +
+    '<div class="weakness-metric"><b>' +
+    report.totals.attempts +
+    '</b><span>Responses</span></div>' +
+    '<div class="weakness-metric"><b>' +
+    accuracy +
+    '</b><span>Global accuracy</span></div>' +
+    '<div class="weakness-metric"><b>' +
+    report.consolidated.length +
+    '</b><span>Consolidated</span></div>' +
+    '<div class="weakness-metric"><b>' +
+    report.improve.length +
+    '</b><span>To improve</span></div>' +
+    '</div>' +
+    practiceReportSection(
+      'Very well consolidated',
+      report.consolidated,
+      'No position or spot has enough volume at 80%+ confidence yet.',
+      'consolidated',
+    ) +
+    practiceReportSection(
+      'Strong points',
+      report.strong,
+      'No clear strong points with enough volume yet.',
+      'strong',
+    ) +
+    practiceReportSection(
+      'Weak points and what should be improved',
+      report.improve,
+      'No weak spots with enough volume. Keep the sample growing.',
+      'improve',
+    ) +
+    practiceReportSection(
+      'Still gathering data',
+      report.insufficient.slice(0, 8),
+      'Every position and spot already has enough volume.',
+      'insufficient',
+    );
+}
+
 function renderWeaknessHunter() {
   const summary = document.getElementById('weaknessSummary');
   if (!summary) return;
@@ -152,6 +308,8 @@ function renderWeaknessHunter() {
   const listEl = document.getElementById('weaknessList');
 
   const stats = collectWeaknessStats();
+  renderPracticeReport(stats);
+  renderMissedHands(collectMissedHands());
   if (analyzedEl) analyzedEl.textContent = String(stats.groups.length);
   if (needsEl) needsEl.textContent = String(stats.weaknesses.length);
   if (accuracyEl)
